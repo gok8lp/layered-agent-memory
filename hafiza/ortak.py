@@ -8,6 +8,7 @@ import hashlib
 import os
 import re
 import socket
+import sys
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -30,6 +31,9 @@ def _companion_yolu(vault: Path) -> Path:
 
 def _ayar_dosyasini_yukle() -> None:
     """~/.config/hafiza/env içindeki ANAHTAR=değer satırlarını, ortamda yoksa, ortama koyar."""
+    # Testler kullanıcının kişisel ayarından (ör. HAFIZA_YAZICI_MAKINE) etkilenmesin.
+    if "unittest" in sys.modules and "HAFIZA_AYAR" not in os.environ:
+        return
     yol = Path(os.environ.get("HAFIZA_AYAR", Path.home() / ".config" / "hafiza" / "env"))
     try:
         satirlar = yol.read_text(encoding="utf-8").splitlines()
