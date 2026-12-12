@@ -212,13 +212,13 @@ class TestGhYenidenDeneme(unittest.TestCase):
     def test_ucuncu_denemede_basarir(self) -> None:
         import sabah as s
         cevaplar = [None, None, [], [], []]
-        with mock.patch.object(s, "BEKLEME_SN", 0), mock.patch.object(s, "_komut_json", side_effect=lambda *a, **k: cevaplar.pop(0) if cevaplar else []):
+        with mock.patch.object(s, "_github_sahibi", return_value="ornek"), mock.patch.object(s, "BEKLEME_SN", 0), mock.patch.object(s, "_komut_json", side_effect=lambda *a, **k: cevaplar.pop(0) if cevaplar else []):
             satirlar, _, _ = s._github_bolumu(model=False)
         self.assertNotIn("alınamadı", "\n".join(satirlar))
 
     def test_hepsi_duserse_hata_yazilir(self) -> None:
         import sabah as s
-        with mock.patch.object(s, "BEKLEME_SN", 0), mock.patch.object(s, "_komut_json", return_value=None), \
+        with mock.patch.object(s, "_github_sahibi", return_value="ornek"), mock.patch.object(s, "BEKLEME_SN", 0), mock.patch.object(s, "_komut_json", return_value=None), \
                 mock.patch.object(s, "SON_HATA", "error connecting to api.github.com"):
             satirlar, _, _ = s._github_bolumu(model=False)
         self.assertIn("api.github.com", "\n".join(satirlar))
