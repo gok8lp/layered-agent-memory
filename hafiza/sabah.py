@@ -7,6 +7,7 @@ import os
 import re
 import shlex
 import subprocess
+import time
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -43,14 +44,22 @@ def _gizli_temizle(metin: str) -> str:
     return "\n".join("[gizli]" if ortak.GIZLI.search(s) else s for s in metin.splitlines())
 
 
+SON_HATA = ""
+BEKLEME_SN = 30
+
+
 def _komut_json(cmd: list[str], timeout: int = 30) -> Any | None:
+    global SON_HATA
     try:
         res = subprocess.run(
             cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, check=False
         )
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError) as hata:
+        SON_HATA = str(hata)[:160]
         return None
     if res.returncode != 0 or not (res.stdout or "").strip():
+        hata_satiri = (res.stderr or "").strip().splitlines()
+        SON_HATA = _gizli_temizle(hata_satiri[-1] if hata_satiri else "empty output")[:160]
         return None
     try:
         return json.loads(res.stdout)
@@ -152,9 +161,16 @@ def _github_bolumu(model: bool) -> tuple[list[str], int, int]:
     sahip = _github_sahibi()
     if not sahip:
         return ["## 1. GitHub (son 14 gün)", "- GitHub verisi alınamadı (`gh` yok, yetkisiz veya `HAFIZA_GH_SAHIBI` boş)."], 0, 0
-    repos = _komut_json(["gh", "repo", "list", sahip, "--limit", "30", "--json", "name,pushedAt"])
+    # Right after wake-up the network or keyring may not be ready: 3 tries, 30 s apart.
+    repos = None
+    for deneme in range(3):
+        repos = _komut_json(["gh", "repo", "list", sahip, "--limit", "30", "--json", "name,pushedAt"])
+        if isinstance(repos, list):
+            break
+        if deneme < 2:
+            time.sleep(BEKLEME_SN)
     if not isinstance(repos, list):
-        return ["## 1. GitHub (son 14 gün)", "- GitHub verisi alınamadı (`gh` yok veya yetkisiz)."], 0, 0
+        return ["## 1. GitHub (son 14 gün)", f"- GitHub verisi alınamadı (3 deneme). Son hata: {SON_HATA or 'bilinmiyor'}"], 0, 0
 
     esik = ortak.simdi() - timedelta(days=14)
     yakin_repolar = [
