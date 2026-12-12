@@ -101,3 +101,15 @@ class TestPuan(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class AnahtarTesti(unittest.TestCase):
+    """Rakamlı terim korunur, kısa genel sözcük geri plana düşer, sayım sözcük başından yapılır."""
+
+    def test_rakamli_ve_uzun_onde(self) -> None:
+        self.assertEqual(puan._anahtar_kelimeler("STM32 gömülü başlangıç"), ["stm32", "başlangıç"])
+        self.assertNotIn("site", puan._anahtar_kelimeler("Site taramaları (gorkemayd.in, ornek.com)"))
+
+    def test_sozcuk_basi_sayimi(self) -> None:
+        self.assertEqual(puan._say("tarama taramaları yeniden-tarama aktarama", "tarama"), 3)

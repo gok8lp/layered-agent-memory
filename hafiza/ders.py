@@ -17,8 +17,10 @@ from typing import Any
 import ortak
 
 DUZELTME_RE = re.compile(
-    r"(?i)\b(hayır|yanlış|öyle değil|bunu yapma|bir daha|bundan sonra|"
-    r"her zaman|asla|hep (şöyle|böyle)|demiştim|söylemiştim|neden .* yaptın)\b"
+    r"(?i)\b(hayır|hayir|yanlış|yanlis|hatalı|hatali|öyle değil|öyle olmaz|onu değil|bunu yapma|sakın|sakin|"
+    r"bir daha|bundan sonra|her zaman|asla|hep (şöyle|böyle)|demiştim|söylemiştim|dedim ya|kaç kere|kaç kez|"
+    r"olmamış|olmadı|beğenmedim|anlamadın|neden .* yaptın|niye .* yaptın|geri al|"
+    r"no,|wrong|don't do|stop doing|i told you|from now on|never do)\b"
 )
 
 
@@ -64,7 +66,8 @@ def _durum_yaz(durum: dict[str, Any]) -> None:
 # Kullanıcı rolüyle gelen ama insan yazmamış içerik: skill gövdesi, bildirim, sistem notu, lane brifi.
 _ENJEKTE = ("Base directory for this skill", "<task-notification>", "<system-reminder>", "<command-",
             "<local-command", "# LANE", "Caveat:", "[Request interrupted", "<side-sessions-event>",
-            "<ci-monitor-event>", "This session is being continued")
+            "<ci-monitor-event>", "This session is being continued", "<pasted_content",
+            "Background (from the session", "<user-prompt-submit-hook>")
 _INSAN_EN_COK = 1200  # daha uzunsa büyük olasılıkla yapıştırılmış belge
 
 
@@ -73,7 +76,13 @@ def insan_mesaji_mi(kayit: dict[str, Any], metin: str) -> bool:
     if kayit.get("isMeta") or kayit.get("isSidechain") or kayit.get("userType") not in (None, "external"):
         return False
     temiz = metin.lstrip()
-    return bool(temiz) and len(temiz) <= _INSAN_EN_COK and not temiz.startswith(_ENJEKTE)
+    return bool(temiz) and not temiz.startswith(_ENJEKTE)
+
+
+def taranacak_kisim(metin: str) -> str:
+    """Uzun mesajda insanın yazdığı kısım genelde baştaki ve sondaki satırlardır; ortadaki yapıştırılmış
+    belge düzeltme sanılmasın diye yalnız ilk 600 ve son 400 karakter taranır."""
+    return metin if len(metin) <= _INSAN_EN_COK else metin[:600] + "\n" + metin[-400:]
 
 
 def _duz_metin_al(kayit: dict[str, Any]) -> str:
@@ -138,12 +147,15 @@ def _claude_adaylari(gun: int) -> list[Aday]:
             if not isinstance(kayit, dict):
                 continue
             mesaj = _duz_metin_al(kayit)
-            if not mesaj or not insan_mesaji_mi(kayit, mesaj) or not DUZELTME_RE.search(mesaj):
+            if not mesaj or not insan_mesaji_mi(kayit, mesaj) or not DUZELTME_RE.search(taranacak_kisim(mesaj)):
                 continue
             oturum = str(kayit.get("sessionId") or dosya.stem)
             uid = str(kayit.get("uuid") or f"satir-{idx}")
             aday_id = hashlib.sha1(f"{oturum}{uid}".encode("utf-8")).hexdigest()[:10]
             tarih = _tarih_al(kayit.get("timestamp"), mtime)
+            # Dosya yakın zamanda değişmiş olabilir ama mesajın kendisi pencere dışındaysa alma.
+            if tarih < datetime.fromtimestamp(esik).astimezone().date().isoformat():
+                continue
             if ortak.GIZLI.search(mesaj):
                 alinti = "[gizli]"
             else:
@@ -205,19 +217,19 @@ def _tum_adaylar(gun: int) -> list[Aday]:
     return hepsi
 
 
-def adaylar(gun: int = 2) -> list[Aday]:
+def adaylar(gun: int = 3) -> list[Aday]:
     """Son `gun` gündeki işlenmemiş/reddedilmemiş ders adaylarını döndürür."""
     durum = _durum_oku()
     kapali = set(durum["islendi"]) | set(durum["reddedildi"])
     return [a for a in _tum_adaylar(gun) if a.id not in kapali]
 
 
-def sayi(gun: int = 2) -> int:
+def sayi(gun: int = 3) -> int:
     """Bekleyen ders adayı sayısını döndürür."""
     return len(adaylar(gun=gun))
 
 
-def yaz(gun: int = 2) -> Path:
+def yaz(gun: int = 3) -> Path:
     """Bekleyen ders adaylarını `knowledge/ders-adaylari.md` dosyasına yazar."""
     liste = adaylar(gun=gun)
     durum = _durum_oku()
@@ -290,9 +302,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="hafiza ders")
     sub = parser.add_subparsers(dest="komut", required=True)
     p_liste = sub.add_parser("liste")
-    p_liste.add_argument("--gun", type=int, default=2)
+    p_liste.add_argument("--gun", type=int, default=3)
     p_yaz = sub.add_parser("yaz")
-    p_yaz.add_argument("--gun", type=int, default=2)
+    p_yaz.add_argument("--gun", type=int, default=3)
     p_kabul = sub.add_parser("kabul")
     p_kabul.add_argument("id")
     p_kabul.add_argument("--kural", required=True)

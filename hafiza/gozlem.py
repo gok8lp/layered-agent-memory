@@ -18,6 +18,7 @@ _SEMA = (
     "CREATE TABLE IF NOT EXISTS arac (oturum TEXT NOT NULL, zaman TEXT NOT NULL, ajan TEXT NOT NULL, arac TEXT NOT NULL, hata INTEGER NOT NULL);"
     "CREATE TABLE IF NOT EXISTS skill (oturum TEXT NOT NULL, ajan TEXT NOT NULL, skill TEXT NOT NULL);"
     "CREATE TABLE IF NOT EXISTS maliyet (oturum TEXT PRIMARY KEY, ajan TEXT NOT NULL, usd REAL NOT NULL);"
+    "CREATE TABLE IF NOT EXISTS surum (ad TEXT PRIMARY KEY);"
     "CREATE TABLE IF NOT EXISTS _iz (tur TEXT NOT NULL, yol TEXT NOT NULL, anahtar TEXT NOT NULL, satir_id INTEGER NOT NULL, PRIMARY KEY (tur, yol, anahtar));"
 )
 
@@ -126,6 +127,9 @@ def _claude_ayristir(satirlar: list[tuple[int, dict]], ajan: str, dosya_oturum: 
     return cagrilar, araclar, skiller, maliyetler
 
 
+AGY_ARAC_DISI = {"PLANNER_RESPONSE", "USER_INPUT", "SYSTEM_MESSAGE"}
+
+
 def _agy_ayristir(satirlar: list[tuple[int, dict]], oturum: str, dosya_zaman: str) -> tuple[dict, dict]:
     cagrilar, araclar = {}, {}
     for no, veri in satirlar:
@@ -138,8 +142,14 @@ def _agy_ayristir(satirlar: list[tuple[int, dict]], oturum: str, dosya_zaman: st
                     zaman, "agy", model, _sayi(veri.get("input_tokens")), _sayi(veri.get("output_tokens")),
                     _sayi(veri.get("cache_read_tokens")), _sayi(veri.get("cache_creation_tokens")),
                 )
-        if veri.get("status") == "ERROR" and not _gizli(arac_adi := tur or "ERROR"):
+        # Model cevabı, kullanıcı girdisi ve sistem notu dışındaki her adım bir araç adımıdır.
+        # Başarılılar da sayılır; yalnız hataları saymak "%100 hata oranı" gibi sahte sonuç verir.
+        if tur in AGY_ARAC_DISI or _gizli(arac_adi := tur or "ERROR"):
+            continue
+        if veri.get("status") == "ERROR":
             araclar[f"err:{no}"] = [oturum, zaman, "agy", arac_adi, 1]
+        else:
+            araclar[f"adim:{no}"] = [oturum, zaman, "agy", arac_adi, 0]
     return cagrilar, araclar
 
 
@@ -181,6 +191,10 @@ def tara() -> dict[str, int]:
     """Claude, agy ve Codex loglarını artımlı tarar; yeni satır sayılarını döndürür."""
     sayac = {"dosya": 0, "cagri": 0, "arac": 0, "skill": 0, "maliyet": 0}
     with contextlib.closing(_baglan()) as bag:
+        if bag.execute("SELECT 1 FROM surum WHERE ad='agy-adim'").fetchone() is None:
+            with bag:  # tek seferlik: eski sürüm agy başarılı adımlarını kaydetmiyordu, yeniden tara
+                bag.execute("DELETE FROM dosya WHERE yol LIKE '%antigravity%'")
+                bag.execute("INSERT INTO surum VALUES ('agy-adim')")
         for yol, kaynak, ajan in _dosyalar():
             try:
                 st, yol_str = yol.stat(), str(yol)

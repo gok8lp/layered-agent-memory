@@ -51,6 +51,4 @@ def _arsive_yaz(kart: str) -> None:
     eslesme = KART_BASI.match(kart)
     ay = f"{eslesme[1]}-{eslesme[2]}" if eslesme else f"{ortak.simdi():%Y-%m}"
     yol = ortak.ARSIV / f"Last-Session-{ay}.md"
-    ortak.ARSIV.mkdir(parents=True, exist_ok=True)
-    onceki = yol.read_text(encoding="utf-8") if yol.exists() else f"# Last-Session arşivi {ay}\n"
-    yol.write_text(onceki.rstrip("\n") + "\n\n" + kart.strip("\n") + "\n", encoding="utf-8")
+    ortak.sona_ekle(yol, f"# Last-Session arşivi {ay}\n", kart)

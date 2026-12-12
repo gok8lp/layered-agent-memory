@@ -22,13 +22,25 @@ def _kucult(metin: str) -> str:
     return metin.casefold().replace("\u0307", "")
 
 
+# Başlığı ayırt etmeyen sık sözcükler ve alan adı ekleri.
+_DURAK = {"ve", "ile", "için", "icin", "the", "and", "for", "com", "net", "org", "www", "http", "https"}
+
+
 def _anahtar_kelimeler(baslik: str) -> list[str]:
-    """Başlığın parantez öncesi kısmından ilk 4+ harfli kelimeleri çıkarır."""
-    on = _kucult(baslik.split("(", 1)[0])
-    kelimeler = re.findall(r"[^\W\d_]{4,}", on)
-    if not kelimeler:
-        kelimeler = re.findall(r"[^\W\d_]+", on)
-    return list(dict.fromkeys(kelimeler))[:2]
+    """Başlıktan (parantez içi dahil) en ayırt edici iki sözcük: rakamlı olanlar (STM32) önce, sonra en uzunlar.
+
+    Kısa ve genel sözcükler ("site") ilgisiz notlarda da geçip kullanımı şişirdiği için geri planda kalır.
+    """
+    adaylar = [k for k in re.findall(r"[^\W_]{3,}", _kucult(baslik))
+               if any(h.isalpha() for h in k) and k not in _DURAK]
+    tekil = list(dict.fromkeys(adaylar))
+    tekil.sort(key=lambda k: (not any(h.isdigit() for h in k), -len(k)))
+    return tekil[:2]
+
+
+def _say(metin: str, kelime: str) -> int:
+    """Sözcüğün yalnız sözcük başında başlayan geçişleri (Türkçe ek alabilir: "taramaları")."""
+    return len(re.findall(r"(?<![^\W_])" + re.escape(kelime), metin))
 
 
 def kullanim_say(basliklar: list[str], gun: int = 30) -> dict[str, int]:
@@ -56,7 +68,7 @@ def kullanim_say(basliklar: list[str], gun: int = 30) -> dict[str, int]:
     sonuc: dict[str, int] = {}
     for baslik in basliklar:
         anahtarlar = _anahtar_kelimeler(baslik)
-        sonuc[baslik] = sum(m.count(k) for m in metinler for k in anahtarlar) if anahtarlar else 0
+        sonuc[baslik] = sum(_say(m, k) for m in metinler for k in anahtarlar) if anahtarlar else 0
     return sonuc
 
 

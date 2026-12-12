@@ -236,3 +236,15 @@ class TestGozlem(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AgyAdimTesti(unittest.TestCase):
+    """agy başarılı adımları da araç sayılır; hata oranı yalnız hatalardan oluşmaz."""
+
+    def test_basarili_ve_hatali_adim(self) -> None:
+        satirlar = [(1, {"type": "PLANNER_RESPONSE", "model": "m", "step_index": 1}),
+                    (2, {"type": "GENERIC", "status": "DONE"}),
+                    (3, {"type": "GENERIC", "status": "ERROR"}),
+                    (4, {"type": "USER_INPUT", "status": "DONE"})]
+        _, araclar = gozlem._agy_ayristir(satirlar, "o", "2026-12-12T00:00:00+00:00")
+        self.assertEqual(sorted(v[4] for v in araclar.values()), [0, 1])

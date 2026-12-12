@@ -71,6 +71,9 @@ def uyari(esik: int = 85) -> str:
 
 def bosalt(kuru: bool = False, esik: int = 85) -> str:
     """Eşik üstündeki Companion dosyalarını uygun sıkıştırıcı ile boşaltır."""
+    izinli, neden = ortak.yazici_makine_mi()
+    if not izinli and not kuru:
+        return neden
     asanlar = {str(d["ad"]): d for d in durum() if float(d["yuzde"]) >= esik}
     if not asanlar:
         return "Eşik üstünde dosya yok; boşaltma gerekmedi."

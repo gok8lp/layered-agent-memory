@@ -251,5 +251,15 @@ class TestUyku(unittest.TestCase):
         self.assertFalse(uyku._koruma_gecer_mi(eski, kotu))
         self.assertTrue(uyku._koruma_gecer_mi(eski, iyi))
 
+    def test_tarihsiz_satir_korunur(self) -> None:
+        """Tekrar eden etiketlerden biri tarihsizse ya da gövdede son gün varsa hiçbiri taşınmaz."""
+        kart = ortak.Kart("K", "- **Durum (2026-11-01):** eski\n- **Durum:** yeni, tarihsiz\n"
+                               "- **Not (2026-11-02):** teslim 2027-01-01\n- **Not (2026-12-01):** güncel")
+        yeni, ayiklanan, _ = uyku._kart_ayikla(kart)
+        self.assertIn("yeni, tarihsiz", yeni.govde)
+        self.assertIn("eski", yeni.govde)
+        self.assertIn("güncel", yeni.govde)
+        self.assertEqual(ayiklanan, ["- **Not (2026-11-02):** teslim 2027-01-01"])
+
 if __name__ == "__main__":
     unittest.main()

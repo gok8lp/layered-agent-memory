@@ -198,3 +198,16 @@ class TestDers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GenisSozlukTesti(unittest.TestCase):
+    """Yeni düzeltme kalıpları ve uzun mesajın yalnız baş/son taraması."""
+
+    def test_yeni_kaliplar(self) -> None:
+        for m in ["onu değil şunu yap", "kaç kere söyleyeceğim", "olmamış bu", "sakın silme", "from now on use X"]:
+            self.assertTrue(ders.DUZELTME_RE.search(m), m)
+
+    def test_uzun_mesaj_bas_ve_son(self) -> None:
+        orta = "x " * 2000 + " hayır " + "y " * 2000
+        self.assertFalse(ders.DUZELTME_RE.search(ders.taranacak_kisim(orta)))
+        self.assertTrue(ders.DUZELTME_RE.search(ders.taranacak_kisim("hayır böyle değil\n" + orta)))

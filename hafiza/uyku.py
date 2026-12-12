@@ -45,13 +45,17 @@ def _kart_ayikla(kart: ortak.Kart) -> tuple[ortak.Kart, list[str], int]:
         eslesme = _ETIKET_RE.match(satir)
         if eslesme:
             etiket = _kucult(eslesme.group(1).strip())
-            tarih = ortak.en_yeni_tarih(_ESKI_ADIM_RE.sub("", satir))
+            # Yalnız etiketin kendi tarihi sayılır ("**Durum (2026-12-11):**"); gövdedeki tarih bir son gün olabilir.
+            etiket_ham = re.match(r"^\s*-\s+\*\*([^*\n]+)\*\*", satir)
+            tarih = ortak.en_yeni_tarih(etiket_ham.group(1)) if etiket_ham else None
             etiket_satirlari.setdefault(etiket, []).append((idx, tarih))
 
     silinecek: set[int] = set()
     for adaylar in etiket_satirlari.values():
-        if len(adaylar) > 1:
-            tut_idx = max(adaylar, key=lambda x: (x[1] is not None, x[1] or date.min, x[0]))[0]
+        tarihler = [t for _, t in adaylar]
+        # Tarihsiz ya da aynı tarihli satır varsa hangisinin güncel olduğu bilinemez: hiçbirine dokunma.
+        if len(adaylar) > 1 and None not in tarihler and len(set(tarihler)) == len(tarihler):
+            tut_idx = max(adaylar, key=lambda x: x[1])[0]
             silinecek.update(idx for idx, _ in adaylar if idx != tut_idx)
 
     ayiklananlar: list[str] = []
@@ -163,6 +167,10 @@ def _rapor_yaz(sonuc: dict[str, int], celiskiler: list[tuple[str, int]]) -> Path
 def calistir(kuru: bool = False, model: str | None = None, butce_orani: float = 0.9,
              uzun_kart: int = 1200) -> dict[str, int]:
     """Threads.md için gece uyku sıkıştırmasını çalıştırır."""
+    izinli, neden = ortak.yazici_makine_mi()
+    if not izinli and not kuru:
+        print(neden, file=sys.stderr)
+        kuru = True  # yazıcı olmayan makinede yalnız rapor üret, dosyalara dokunma
     if not ortak.THREADS.is_file():
         return {"once": 0, "sonra": 0, "tasinan_satir": 0, "uyuyan_kart": 0, "model_kabul": 0, "model_ret": 0, "celiski": 0}
     ham_metin = ortak.THREADS.read_text(encoding="utf-8")

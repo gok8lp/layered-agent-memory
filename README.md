@@ -197,6 +197,7 @@ The questions and automated grader for the `demo/` vault live in [bench/README.m
 - **Secret filtering.** A pattern filter matching credential assignments (`password: ...`, `token=...`) and key formats (`PRIVATE KEY`, `sk-...`, `ghp_...`, `AKIA...`, `xox...`) strips or rejects secrets across facts, maps, handoff packets, reports, and notifications.
 - **Fail-open hooks.** Session hooks always exit `0` so an error in the memory tool never crashes an active coding session.
 - **Guardrailed consolidation.** LLM card rewrites are discarded unless the result is shorter and preserves every date, `[[link]]`, URL, `` `code` `` span, and **bold field label**. Pinned cards are never modified.
+- **Single writer across machines.** If one vault syncs to several machines, set `HAFIZA_YAZICI_MAKINE=<hostname>`; only that machine drains or consolidates, the others just report. Archive appends are atomic and idempotent.
 - **Read-only morning agent.** `hafiza morning` inspects GitHub CI runs and issues without ever pushing commits, opening pull requests, or posting comments.
 
 ---

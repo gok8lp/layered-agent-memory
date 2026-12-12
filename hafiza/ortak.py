@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import socket
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -150,10 +151,28 @@ def atomik_yaz(yol: Path, metin: str, beklenen_sha: str | None = None) -> None:
     os.replace(gecici, yol)
 
 
-def arsive_ekle(dosya_adi: str, baslik: str, metin: str) -> Path:
-    """Arşiv dosyasının sonuna metni aynen ekler (silme yok, yalnız ekleme)."""
-    ARSIV.mkdir(parents=True, exist_ok=True)
-    yol = ARSIV / dosya_adi
-    onceki = yol.read_text(encoding="utf-8") if yol.exists() else f"# {Path(dosya_adi).stem}\n"
-    yol.write_text(onceki.rstrip("\n") + f"\n\n## {baslik}\n{metin.rstrip()}\n", encoding="utf-8")
+def sona_ekle(yol: Path, baslik_satiri: str, blok: str) -> Path:
+    """Dosyanın sonuna bloğu atomik ekler: yarıda kesilen yazım dosyayı bozmaz; aynı blok zaten
+    sondaysa (yeniden deneme) ikinci kez eklenmez."""
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    onceki = yol.read_text(encoding="utf-8") if yol.exists() else baslik_satiri
+    blok = blok.strip("\n")
+    if onceki.rstrip("\n").endswith(blok):
+        return yol
+    atomik_yaz(yol, onceki.rstrip("\n") + "\n\n" + blok + "\n")
     return yol
+
+
+def yazici_makine_mi() -> tuple[bool, str]:
+    """HAFIZA_YAZICI_MAKINE ayarlıysa yalnız o makine Threads/Last-Session'ı yeniden yazar.
+    Vault git ile birden çok makinede eşitleniyorsa iki makinenin aynı anda boşaltması çakışır."""
+    yazici = os.environ.get("HAFIZA_YAZICI_MAKINE", "").strip()
+    bu = socket.gethostname()
+    if yazici and yazici != bu:
+        return False, f"Bu makine ({bu}) yazıcı değil; boşaltma/uyku yalnız '{yazici}' üzerinde çalışır (HAFIZA_YAZICI_MAKINE)."
+    return True, ""
+
+
+def arsive_ekle(dosya_adi: str, baslik: str, metin: str) -> Path:
+    """Arşiv dosyasının sonuna metni aynen ekler (silme yok, yalnız ekleme, atomik)."""
+    return sona_ekle(ARSIV / dosya_adi, f"# {Path(dosya_adi).stem}\n", f"## {baslik}\n{metin.rstrip()}")

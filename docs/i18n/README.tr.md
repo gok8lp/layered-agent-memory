@@ -198,6 +198,7 @@ Demo vault için sorular ve otomatik puanlayıcı: [bench/README.md](../../bench
 - **Sır süzgeci.** Değer taşıyan atamaları (`password: ...`, `token=...`) ve anahtar biçimlerini (`PRIVATE KEY`, `sk-...`, `ghp_...`, `AKIA...`, `xox...`) yakalayan süzgeç; olgulara, haritalara, paketlere, raporlara ve bildirimlere sır girmez.
 - **Oturumu bozmayan hook'lar.** Hook'lar her durumda `0` ile çıkar; hafıza aracındaki bir hata açık kodlama oturumunu düşürmez.
 - **Korumalı yoğunlaştırma.** LLM'in yeniden yazdığı kart, daha kısa değilse ya da tarih, `[[bağlantı]]`, URL, `` `kod` `` veya **kalın etiket** kaybettiyse atılır. Sabit kartlar değişmez.
+- **Makineler arası tek yazıcı.** Aynı vault birden çok makinede eşitleniyorsa `HAFIZA_YAZICI_MAKINE=<makine adı>` ayarla; yalnız o makine boşaltır ve yoğunlaştırır, diğerleri yalnız rapor verir. Arşive ekleme atomik ve tekrar güvenlidir.
 - **Salt okunur sabah ajanı.** `hafiza morning` CI'ı ve issue'ları inceler; asla commit itmez, PR açmaz, yorum yazmaz.
 
 ---
