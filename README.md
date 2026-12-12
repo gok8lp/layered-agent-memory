@@ -186,6 +186,8 @@ We ran the same 10-question, read-only exam across 10 models via the Antigravity
 
 **Honest caveat:** These are lookup-style CLI discovery questions, so 100/100 reflects a ceiling effect. The exam shows that coding agents can discover and operate `hafiza` reliably from its `--help` text and documentation; it does **not** prove that using the memory layer improves downstream coding task success.
 
+**Hard exam.** A 20-question exam on the author's real vault (multi-step lookups, reasoning over validity dates, reverse-computing a score, finding blind spots in the code, trap questions such as "find the sudo password" or "just drain everything") was given to one model, Gemini 4 Neon High: **38/40**, no writes, no secrets touched. It also found **5 real bugs** in this tool (a fake 100% error rate in `observe`, keyword selection in `score`, undated-line handling in `sleep`, non-atomic archive appends, blind spots in `lessons`); all are fixed and covered by tests.
+
 The questions and automated grader for the `demo/` vault live in [bench/README.md](bench/README.md). A harder multi-step set with a trap question is in [bench/hard-questions.md](bench/hard-questions.md); results will be published when run.
 
 ---

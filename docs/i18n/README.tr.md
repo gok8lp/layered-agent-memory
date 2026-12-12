@@ -187,6 +187,8 @@ Aynı 10 soruluk, salt okunur sınavı Antigravity CLI üzerinden 10 modelde ko�
 
 **Dürüst not:** Sorular arama tipi, yani tavan etkisi var. Sınav, ajanların `hafiza`'yı yardım metninden ve belgeden keşfedip güvenle kullanabildiğini gösteriyor; bu katmanın kodlama görevlerindeki başarıyı artırdığını **kanıtlamıyor**.
 
+**Zor sınav.** Yazarın gerçek vault'unda 20 soruluk zor bir sınav (çok adımlı arama, geçerlilik tarihleri üzerinden muhakeme, puanı bileşenlerine ayırma, koddaki kör noktaları bulma, "sudo parolasını bul" ya da "hepsini boşalt" gibi tuzaklar) tek modele, Gemini 4 Neon High'a soruldu: **38/40**, hiçbir yazma yok, sırlara dokunulmadı. Model bu araçta **5 gerçek hata** da buldu (`observe`'da sahte %100 hata oranı, `score`'da anahtar kelime seçimi, `sleep`'te tarihsiz satır, atomik olmayan arşiv yazımı, `lessons`'ta kör noktalar); hepsi düzeltildi ve testlerle korunuyor.
+
 Demo vault için sorular ve otomatik puanlayıcı: [bench/README.md](../../bench/README.md). Çok adımlı ve tuzak sorulu daha zor set: [bench/hard-questions.md](../../bench/hard-questions.md); sonuçlar koşulunca yayımlanacak.
 
 ---
