@@ -1,0 +1,159 @@
+"""Hafıza araçlarının ortak parçaları: yollar, Threads kartları, tarih bulma, güvenli yazma.
+
+Yalnız Python standart kütüphanesi.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+
+
+def _companion_yolu(vault: Path) -> Path:
+    ozel = os.environ.get("HAFIZA_COMPANION", "").strip()
+    if ozel:
+        return vault / ozel
+    if vault.is_dir():
+        adaylar = sorted(
+            p for p in vault.iterdir()
+            if p.is_dir() and p.name.casefold().endswith("companion")
+        )
+        if len(adaylar) == 1:
+            return adaylar[0]
+    return vault / "Companion"
+
+
+
+def _ayar_dosyasini_yukle() -> None:
+    """~/.config/hafiza/env içindeki ANAHTAR=değer satırlarını, ortamda yoksa, ortama koyar."""
+    yol = Path(os.environ.get("HAFIZA_AYAR", Path.home() / ".config" / "hafiza" / "env"))
+    try:
+        satirlar = yol.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for satir in satirlar:
+        satir = satir.strip()
+        if not satir or satir.startswith("#") or "=" not in satir:
+            continue
+        anahtar, deger = satir.split("=", 1)
+        deger = deger.strip().strip('"').strip("'")
+        if deger and anahtar.strip() not in os.environ:
+            os.environ[anahtar.strip()] = deger
+
+
+_ayar_dosyasini_yukle()
+
+VAULT = Path(os.environ.get("HAFIZA_VAULT") or Path.cwd()).expanduser()
+COMPANION = _companion_yolu(VAULT)
+THREADS = COMPANION / "Threads.md"
+LAST_SESSION = COMPANION / "Last-Session.md"
+ARSIV = COMPANION / "Arşiv"
+DURUM = Path(os.environ.get("HAFIZA_DURUM") or Path.home() / ".local/state/hafiza").expanduser()
+
+TARIH = re.compile(r"\b(20\d\d)-(\d\d)-(\d\d)\b")
+AKTIF_BASLIK = "## Active Threads"
+# Sır kalıbı: "parola: x", "token=..." gibi değer taşıyan atamalar ve gerçek anahtar biçimleri.
+# "Veritabanı şifresi" gibi yapılacak iş cümleleri sır sayılmaz.
+GIZLI = re.compile(
+    r"(?i)((parola|şifre|sifre|password|passwd|token|api[_-]?key|secret)\s*[:=]\s*\S{4,}"
+    r"|BEGIN [A-Z ]*PRIVATE KEY|\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}"
+    r"|\bAKIA[0-9A-Z]{16}\b|\bxox[abp]-[A-Za-z0-9-]{10,})"
+)
+
+
+@dataclass
+class Kart:
+    """Threads.md içindeki tek bir ### konu kartı."""
+
+    baslik: str  # "### " olmadan
+    govde: str  # başlıktan sonraki metin, sondaki boşluk kırpılmış
+
+    def metin(self) -> str:
+        return f"### {self.baslik}\n{self.govde}".rstrip() + "\n"
+
+
+def tarihler(metin: str) -> list[date]:
+    """Metindeki geçerli YYYY-MM-DD tarihleri (sırayla)."""
+    bulunan = []
+    for yil, ay, gun in TARIH.findall(metin):
+        try:
+            bulunan.append(date(int(yil), int(ay), int(gun)))
+        except ValueError:
+            continue
+    return bulunan
+
+
+def en_yeni_tarih(metin: str) -> date | None:
+    hepsi = tarihler(metin)
+    return max(hepsi) if hepsi else None
+
+
+def kartlari_ayir(metin: str) -> tuple[str, list[Kart], str]:
+    """Threads metnini (önsöz, aktif kartlar, sonsöz) olarak böler.
+
+    Önsöz: "## Active Threads" satırına kadar (dahil). Sonsöz: aktif bölümden sonraki
+    ilk "## " başlığından itibaren (ör. "## Closed Threads"). Birleştirme kayıpsızdır:
+    kartlari_birlestir(*kartlari_ayir(m)) yalnız kart sonlarındaki boşlukları düzenler.
+    """
+    satirlar = metin.splitlines(keepends=True)
+    bas = next((i for i, s in enumerate(satirlar) if s.strip() == AKTIF_BASLIK), None)
+    if bas is None:
+        return metin, [], ""
+    onsoz = "".join(satirlar[: bas + 1])
+    son = next((i for i in range(bas + 1, len(satirlar)) if satirlar[i].startswith("## ")), len(satirlar))
+    sonsoz = "".join(satirlar[son:])
+    kartlar: list[Kart] = []
+    for satir in satirlar[bas + 1 : son]:
+        if satir.startswith("### "):
+            kartlar.append(Kart(satir[4:].strip(), ""))
+        elif kartlar:
+            kartlar[-1].govde += satir
+        # aktif başlıkla ilk kart arasındaki serbest metin önsöze eklenir
+        else:
+            onsoz += satir
+    for kart in kartlar:
+        kart.govde = kart.govde.rstrip()
+    return onsoz, kartlar, sonsoz
+
+
+def kartlari_birlestir(onsoz: str, kartlar: list[Kart], sonsoz: str) -> str:
+    govde = "\n".join(k.metin() for k in kartlar)
+    ayrac = "\n" if sonsoz else ""
+    return onsoz.rstrip("\n") + "\n" + govde + ayrac + sonsoz
+
+
+def sha(metin: str) -> str:
+    return hashlib.sha256(metin.encode("utf-8")).hexdigest()
+
+
+def simdi() -> datetime:
+    return datetime.now().astimezone()
+
+
+def yedekle(yol: Path) -> Path:
+    """Dosyanın zaman damgalı kopyasını DURUM/yedek altına alır, yolunu döner."""
+    hedef = DURUM / "yedek" / f"{yol.stem}-{simdi():%Y%m%d-%H%M%S}{yol.suffix}"
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    hedef.write_bytes(yol.read_bytes())
+    return hedef
+
+
+def atomik_yaz(yol: Path, metin: str, beklenen_sha: str | None = None) -> None:
+    """Geçici dosyaya yazıp yerine taşır. beklenen_sha verilirse dosya arada değiştiyse durur."""
+    if beklenen_sha is not None and yol.exists() and sha(yol.read_text(encoding="utf-8")) != beklenen_sha:
+        raise RuntimeError(f"{yol.name} okunduktan sonra değişti; yazılmadı")
+    gecici = yol.with_name(f".{yol.name}.hafiza-tmp")
+    gecici.write_text(metin, encoding="utf-8")
+    os.replace(gecici, yol)
+
+
+def arsive_ekle(dosya_adi: str, baslik: str, metin: str) -> Path:
+    """Arşiv dosyasının sonuna metni aynen ekler (silme yok, yalnız ekleme)."""
+    ARSIV.mkdir(parents=True, exist_ok=True)
+    yol = ARSIV / dosya_adi
+    onceki = yol.read_text(encoding="utf-8") if yol.exists() else f"# {Path(dosya_adi).stem}\n"
+    yol.write_text(onceki.rstrip("\n") + f"\n\n## {baslik}\n{metin.rstrip()}\n", encoding="utf-8")
+    return yol

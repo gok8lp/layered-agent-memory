@@ -1,0 +1,11 @@
+[Unit]
+Description=Hafıza sabah özeti (GitHub CI/issue, eval, uyku, ders, gözlem)
+After=default.target network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/hafiza/env
+ExecStart=/usr/bin/env python3 %h/.local/share/layered-agent-memory/hafiza/hafiza.py sabah
+
+[Install]
+WantedBy=default.target

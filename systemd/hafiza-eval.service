@@ -1,0 +1,7 @@
+[Unit]
+Description=hafiza evals (skill routing, instructions, unit tests)
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/hafiza/env
+ExecStart=/usr/bin/env python3 %h/.local/share/layered-agent-memory/evals/calistir.py --bildir

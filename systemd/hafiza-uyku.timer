@@ -1,0 +1,9 @@
+[Unit]
+Description=Hafıza gece uykusu zamanlayıcısı (her gece 04:10)
+
+[Timer]
+OnCalendar=*-*-* 04:10
+Persistent=true
+
+[Install]
+WantedBy=timers.target

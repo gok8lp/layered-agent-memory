@@ -1,0 +1,9 @@
+[Unit]
+Description=Hafıza saatlik gözlem tarama zamanlayıcısı
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

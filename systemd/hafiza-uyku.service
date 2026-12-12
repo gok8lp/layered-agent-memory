@@ -1,0 +1,11 @@
+[Unit]
+Description=Hafıza gece uykusu (Threads sıkıştırma ve arşivleme)
+After=default.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/hafiza/env
+ExecStart=/usr/bin/env python3 %h/.local/share/layered-agent-memory/hafiza/hafiza.py uyku --model
+
+[Install]
+WantedBy=default.target

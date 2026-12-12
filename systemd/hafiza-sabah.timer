@@ -1,0 +1,9 @@
+[Unit]
+Description=Hafıza sabah özeti zamanlayıcısı (her sabah 07:30)
+
+[Timer]
+OnCalendar=*-*-* 07:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target

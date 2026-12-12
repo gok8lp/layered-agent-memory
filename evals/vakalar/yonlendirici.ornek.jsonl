@@ -1,0 +1,3 @@
+{"id": "yon-kod-inceleme", "istek": "Bu pull request için kod incelemesi yap", "beklenen": ["kod-inceleme"], "olmamali": []}
+{"id": "yon-hata-ayiklama", "istek": "Testler neden başarısız oluyor, hatayı ayıkla", "beklenen": ["hata-ayiklama"], "olmamali": ["dokumantasyon"]}
+{"id": "yon-genel-soru", "istek": "Python sözlükleri nasıl birleştirilir?", "beklenen": [], "olmamali": ["kod-inceleme"]}

@@ -1,0 +1,12 @@
+# Example: rerun evals whenever your skill router or instruction files change.
+# Copy to ~/.config/systemd/user/hafiza-eval.path, edit the PathChanged= lines, then:
+#   systemctl --user enable --now hafiza-eval.path
+[Unit]
+Description=Rerun hafiza evals when watched instruction files change
+
+[Path]
+PathChanged=%h/notes/AGENTS.md
+PathChanged=%h/notes/.agents/skills
+
+[Install]
+WantedBy=default.target

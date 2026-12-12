@@ -1,0 +1,11 @@
+[Unit]
+Description=Hafıza saatlik gözlem taraması (Claude, agy, Codex logları)
+After=default.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/hafiza/env
+ExecStart=/usr/bin/env python3 %h/.local/share/layered-agent-memory/hafiza/hafiza.py gozlem tara
+
+[Install]
+WantedBy=default.target
