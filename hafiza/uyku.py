@@ -1,4 +1,4 @@
-"""Uyku zamanı hesaplama: Threads.md sıkıştırma, arşivleme, model koruması ve çelişki raporu."""
+"""Uyku zamanı hesaplama: konu dosyası (Topics.md) sıkıştırma, arşivleme, model koruması ve çelişki raporu."""
 from __future__ import annotations
 
 import argparse
@@ -94,7 +94,7 @@ def _koruma_gecer_mi(orijinal: ortak.Kart, aday: ortak.Kart) -> bool:
         if any(p not in yeni_metin for p in desen.findall(eski_metin)):
             return False
     if not _ETIKETLER(eski_metin) <= _ETIKETLER(yeni_metin):
-        return False  # **Durum:**, **Sonraki adım:** gibi alan etiketleri beyin açılışı için şart
+        return False  # **Durum:**, **Sonraki adım:** gibi alan etiketleri açılış haritası için şart
     return all(u.rstrip(".,;:!?") in yeni_metin for u in _URL_RE.findall(eski_metin))
 
 
@@ -166,18 +166,18 @@ def _rapor_yaz(sonuc: dict[str, int], celiskiler: list[tuple[str, int]]) -> Path
 
 def calistir(kuru: bool = False, model: str | None = None, butce_orani: float = 0.9,
              uzun_kart: int = 1200) -> dict[str, int]:
-    """Threads.md için gece uyku sıkıştırmasını çalıştırır."""
+    """Konu dosyası için gece uyku sıkıştırmasını çalıştırır."""
     izinli, neden = ortak.yazici_makine_mi()
     if not izinli and not kuru:
         print(neden, file=sys.stderr)
         kuru = True  # yazıcı olmayan makinede yalnız rapor üret, dosyalara dokunma
-    if not ortak.THREADS.is_file():
+    if not ortak.TOPICS.is_file():
         return {"once": 0, "sonra": 0, "tasinan_satir": 0, "uyuyan_kart": 0, "model_kabul": 0, "model_ret": 0, "celiski": 0}
-    ham_metin = ortak.THREADS.read_text(encoding="utf-8")
+    ham_metin = ortak.TOPICS.read_text(encoding="utf-8")
     ilk_sha = ortak.sha(ham_metin)
     if not kuru:
-        ortak.yedekle(ortak.THREADS)
-        zaman.ice_aktar_threads()
+        ortak.yedekle(ortak.TOPICS)
+        zaman.ice_aktar_konular()
 
     onsoz, kartlar, sonsoz = ortak.kartlari_ayir(ham_metin)
     bugun = ortak.simdi().date()
@@ -193,7 +193,7 @@ def calistir(kuru: bool = False, model: str | None = None, butce_orani: float = 
         if ayiklananlar:
             arsiv_kayitlari.append((f"{bugun_str} uyku · {kart.baslik}", "\n".join(ayiklananlar)))
 
-    hedef_butce = int(ram.sinirlar().get("Threads.md", 8000) * butce_orani)
+    hedef_butce = int(ram.sinirlar().get(ortak.TOPICS.name, 8000) * butce_orani)
     uyuyan_kart = 0
     if len(ortak.kartlari_birlestir(onsoz, guncel_kartlar, sonsoz)) > hedef_butce and guncel_kartlar:
         kart_butce = max(0, hedef_butce - len(ortak.kartlari_birlestir(onsoz, [], sonsoz)))
@@ -236,9 +236,9 @@ def calistir(kuru: bool = False, model: str | None = None, butce_orani: float = 
         "model_kabul": model_kabul, "model_ret": model_ret, "celiski": len(celiskiler),
     }
     if not kuru:
-        ortak.atomik_yaz(ortak.THREADS, yeni_metin, beklenen_sha=ilk_sha)
+        ortak.atomik_yaz(ortak.TOPICS, yeni_metin, beklenen_sha=ilk_sha)
         for baslik_arsiv, metin_arsiv in arsiv_kayitlari:
-            ortak.arsive_ekle("Threads-uyku.md", baslik_arsiv, metin_arsiv)
+            ortak.arsive_ekle(ortak.uyku_arsiv_adi(), baslik_arsiv, metin_arsiv)
         _rapor_yaz(sonuc, celiskiler)
     return sonuc
 

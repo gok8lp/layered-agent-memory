@@ -1,8 +1,8 @@
-# Threads
+# Topics
 
 > Active project memory cards. Keep dated status lines and next steps concise.
 
-## Active Threads
+## Active Topics
 ### Weekly plan [pinned]
 - **Status (2026-12-11):** Completed schema migration tests for NotePulse and verified Sunday snapshot pruning on the home server; mid-week sprint focused on offline sync stability.
 - **Next step:** Review open `TrailLog` background sync bug, benchmark `RRF` k=60 search recall, and lock Friday release checklist.
@@ -33,5 +33,5 @@
 
 ### Legacy RSS reader
 - **Status (2026-10-08):** Python feedparser daemon migrated to container; OPML import works for 90 feeds, but SQLite lock contention appears when polling intervals overlap.
-- **Archive candidate:** Low priority since migrating daily news reading to terminal digest scripts (`Last-Session` notes in October).
+- **Archive candidate:** Low priority since migrating daily news reading to terminal digest scripts (`Sessions` notes in October).
 - **Next step:** Export the remaining OPML subscriptions to `archive/feeds-2026.opml` and mark the container read-only.

@@ -1,4 +1,4 @@
-"""Hafıza katmanları: Companion dosyalarının doluluk ölçümü ve boşaltımı."""
+"""Hafıza katmanları: hafıza klasörü dosyalarının doluluk ölçümü ve boşaltımı."""
 from __future__ import annotations
 
 import argparse
@@ -9,24 +9,32 @@ from pathlib import Path
 
 import ortak
 
-VARSAYILAN_SINIRLAR: dict[str, int] = {
-    "Threads.md": 8000,
-    "Last-Session.md": 3000,
-}
+KONU_SINIRI = 8000
+OTURUM_SINIRI = 3000
+
+
+def varsayilan_sinirlar() -> dict[str, int]:
+    """Kullanılan düzendeki dosya adlarıyla (Topics.md/Sessions.md ya da eski adlar) varsayılan sınırlar."""
+    return {ortak.TOPICS.name: KONU_SINIRI, ortak.SESSIONS.name: OTURUM_SINIRI}
 
 
 def _sinir_oku(veri: object) -> dict[str, int] | None:
-    """JSON sözlüğünden geçerli pozitif dosya sınırlarını ayıklar."""
+    """JSON sözlüğünden geçerli pozitif dosya sınırlarını ayıklar.
+
+    Anahtar yeni ya da eski dosya adı olabilir ("Topics.md" ya da "Threads.md" aynı dosyayı sınırlar).
+    """
     if not isinstance(veri, dict):
         return None
     kaynak = veri.get("limits") if isinstance(veri.get("limits"), dict) else veri
-    sonuc = dict(VARSAYILAN_SINIRLAR)
+    sonuc = varsayilan_sinirlar()
     degisti = False
-    for ad in VARSAYILAN_SINIRLAR:
-        deger = kaynak.get(ad)
-        if isinstance(deger, int) and not isinstance(deger, bool) and deger > 0:
-            sonuc[ad] = deger
-            degisti = True
+    for ad in list(sonuc):
+        for anahtar in ortak.ad_esdegerleri(ad):
+            deger = kaynak.get(anahtar)
+            if isinstance(deger, int) and not isinstance(deger, bool) and deger > 0:
+                sonuc[ad] = deger
+                degisti = True
+                break
     return sonuc if degisti else None
 
 
@@ -43,14 +51,14 @@ def sinirlar() -> dict[str, int]:
                     return okunan
             except (OSError, json.JSONDecodeError, UnicodeDecodeError):
                 pass
-    return dict(VARSAYILAN_SINIRLAR)
+    return varsayilan_sinirlar()
 
 
 def durum() -> list[dict[str, object]]:
-    """Her izlenen Companion dosyası için ad, boyut, sınır ve yüzde döndürür."""
+    """Her izlenen hafıza dosyası için ad, boyut, sınır ve yüzde döndürür."""
     sonuc: list[dict[str, object]] = []
     for ad, sinir in sinirlar().items():
-        yol = ortak.COMPANION / ad
+        yol = ortak.MEMORY / ad
         boyut = len(yol.read_text(encoding="utf-8")) if yol.is_file() else 0
         yuzde = round((boyut * 100) / sinir, 1) if sinir > 0 else 0.0
         sonuc.append({"ad": ad, "boyut": boyut, "sinir": sinir, "yuzde": yuzde})
@@ -70,7 +78,7 @@ def uyari(esik: int = 85) -> str:
 
 
 def bosalt(kuru: bool = False, esik: int = 85) -> str:
-    """Eşik üstündeki Companion dosyalarını uygun sıkıştırıcı ile boşaltır."""
+    """Eşik üstündeki hafıza dosyalarını uygun sıkıştırıcı ile boşaltır."""
     izinli, neden = ortak.yazici_makine_mi()
     if not izinli and not kuru:
         return neden
@@ -81,25 +89,26 @@ def bosalt(kuru: bool = False, esik: int = 85) -> str:
     rapor: list[str] = []
     etiket = " (kuru)" if kuru else ""
     sinir = sinirlar()
-    if "Last-Session.md" in asanlar:
+    konu, oturum = ortak.TOPICS.name, ortak.SESSIONS.name
+    if oturum in asanlar:
         import sayfala
 
-        hedef = int(sinir["Last-Session.md"] * 0.7)
+        hedef = int(sinir[oturum] * 0.7)
         adet, boyut = sayfala.sayfala(hedef, kuru=kuru)
-        rapor.append(f"Last-Session.md{etiket}: {adet} eski kart arşive sayfalandı, yeni boyut {boyut}")
+        rapor.append(f"{oturum}{etiket}: {adet} eski kart arşive sayfalandı, yeni boyut {boyut}")
 
-    if "Threads.md" in asanlar:
+    if konu in asanlar:
         try:
             import uyku
         except ImportError:
-            rapor.append("Threads.md: uyku.py yok")
+            rapor.append(f"{konu}: uyku.py yok")
         else:
             sonuc_uyku = uyku.calistir(kuru=kuru, model=None)
-            rapor.append(f"Threads.md{etiket}: uyku (kuralla) -> {sonuc_uyku}")
+            rapor.append(f"{konu}{etiket}: uyku (kuralla) -> {sonuc_uyku}")
             # Kural yetmediyse ve gerçek koşuysa modelle yoğunlaştır (koruma: tarih/bağlantı/kod kaybı yok).
-            if not kuru and os.environ.get("HAFIZA_MODEL_KOMUT", "").strip() and sonuc_uyku["sonra"] * 100 >= esik * sinir["Threads.md"]:
+            if not kuru and os.environ.get("HAFIZA_MODEL_KOMUT", "").strip() and sonuc_uyku["sonra"] * 100 >= esik * sinir[konu]:
                 sonuc_model = uyku.calistir(kuru=False, model="evet", uzun_kart=700)
-                rapor.append(f"Threads.md: uyku (model) -> {sonuc_model}")
+                rapor.append(f"{konu}: uyku (model) -> {sonuc_model}")
 
     return "\n".join(rapor)
 

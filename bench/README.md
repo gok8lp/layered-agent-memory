@@ -9,7 +9,6 @@ A 10-question, read-only CLI discovery benchmark against the fictional `demo/` v
 ```sh
 mkdir -p bench/logs
 export HAFIZA_VAULT=demo
-export HAFIZA_COMPANION=Companion
 export HAFIZA_DURUM=/tmp/hafiza-bench-state
 ```
 

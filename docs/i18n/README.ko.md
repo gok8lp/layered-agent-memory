@@ -34,7 +34,9 @@ Claude Code, Codex, Gemini/Antigravity를 비롯해 Markdown 볼트(Obsidian 등
 2. **컨텍스트 윈도우가 금세 꽉 찹니다.** 도구 출력과 길어진 인수인계 파일이 토큰 예산을 잠식하다 보면, 모델이 실제 작업의 맥락을 놓치게 됩니다.
 3. **노트가 썩어갑니다.** Markdown 볼트에는 이미 대체된 단계, 서로 충돌하는 사실, 출처 없는 주장이 쌓여 사람도 에이전트도 신뢰할 수 없게 됩니다.
 
-`layered-agent-memory`는 두 개의 작은 Markdown 인수인계 파일—`Threads.md`(`## Active Threads` 아래 `### Title` 카드 형태의 활성 주제)와 `Last-Session.md`(`## YYYY-MM-DD HH:MM · label · id` 형태의 세션 카드)—을 용량이 제한된 작업 메모리("RAM")로 다룹니다. 동시에 이력 아카이브, 이중 시간(bi-temporal) 사실 추적, 관련성 점수 산정, 서브에이전트 컨텍스트 격리는 디스크에서 처리합니다.
+`layered-agent-memory`는 두 개의 작은 Markdown 인수인계 파일—`Topics.md`(`## Active Topics` 아래 `### Title` 카드 형태의 활성 주제)와 `Sessions.md`(`## YYYY-MM-DD HH:MM · label · id` 형태의 세션 카드)—을 용량이 제한된 작업 메모리("RAM")로 다룹니다. 동시에 이력 아카이브, 이중 시간(bi-temporal) 사실 추적, 관련성 점수 산정, 서브에이전트 컨텍스트 격리는 디스크에서 처리합니다.
+
+> `Companion` 폴더와 `Threads.md` / `Last-Session.md`를 쓰는 기존 vault도 변경 없이 동작합니다. 예전 이름은 자동 감지되어 그대로 유지됩니다.
 
 ---
 
@@ -49,13 +51,13 @@ flowchart TB
     end
 
     subgraph RAM["Working Memory (Context RAM)"]
-        TH["Threads.md (active ### cards)"]
-        LS["Last-Session.md (recent session cards)"]
+        TH["Topics.md (active topic cards)"]
+        LS["Sessions.md (recent session cards)"]
     end
 
     subgraph Disk["Vault Storage (Disk)"]
-        LSA["Monthly Archives (Last-Session-YYYY-MM.md)"]
-        THA["Sleep Archive (Threads-uyku.md)"]
+        LSA["Monthly Archives (Sessions-YYYY-MM.md)"]
+        THA["Sleep Archive (Topics-uyku.md)"]
         TG["Temporal Facts (zaman-grafigi.jsonl, valid-from/valid-to)"]
     end
 
@@ -86,11 +88,11 @@ flowchart TB
 
 | # | 아이디어 / 문헌 용어 | 구현 방식 | 명령어 |
 |---|---|---|---|
-| 1 | **계층적 메모리 / 가상 컨텍스트** (MemGPT, Letta) | 컨텍스트 = RAM, 볼트 = 디스크. 인수인계 메모리 압력을 측정하여 85%를 넘으면 세션 시작 훅이 에이전트에게 비우기를 안내합니다. 가장 오래된 `Last-Session.md` 카드는 월별 아카이브 파일로 원문 그대로 페이지 아웃됩니다. 실측 감소율: 95% → 76%. | `hafiza ram [--drain]` |
-| 2 | **수면 시간 연산 / 메모리 통합** | 04:10 타이머가 임의의 CLI LLM(`HAFIZA_MODEL_KOMUT`)으로 대체된 단계를 아카이브하고 긴 카드를 압축합니다. 가드레일은 결과가 더 짧고 모든 날짜, `[[link]]`, URL, `` `code` `` 구간, **굵은 필드 레이블**을 그대로 유지할 때만 재작성을 허용하며, 그렇지 않으면 원본을 보존합니다. 고정(pinned) 카드는 절대 재작성되지 않으며, 원본은 `Arşiv/Threads-uyku.md`에 보관됩니다. | `hafiza sleep [--dry-run] [--model]` |
-| 3 | **시간적 지식 그래프** (Zep / Graphiti, 이중 시간) | `valid-from`과 `valid-to`를 갖는 추가 전용(append-only) JSONL 사실 저장소입니다. 새로운 사실이 들어오면 기존 사실을 삭제하는 대신 무효화 처리합니다. 특정 시점 조회(`--date 2026-11-01`), 전체 이력 확인, 검색, `Threads.md`의 날짜가 포함된 글머리 기호 가져오기를 지원합니다. | `hafiza facts now\|history\|search\|add\|import` |
+| 1 | **계층적 메모리 / 가상 컨텍스트** (MemGPT, Letta) | 컨텍스트 = RAM, 볼트 = 디스크. 인수인계 메모리 압력을 측정하여 85%를 넘으면 세션 시작 훅이 에이전트에게 비우기를 안내합니다. 가장 오래된 `Sessions.md` 카드는 월별 아카이브 파일로 원문 그대로 페이지 아웃됩니다. 실측 감소율: 95% → 76%. | `hafiza ram [--drain]` |
+| 2 | **수면 시간 연산 / 메모리 통합** | 04:10 타이머가 임의의 CLI LLM(`HAFIZA_MODEL_KOMUT`)으로 대체된 단계를 아카이브하고 긴 카드를 압축합니다. 가드레일은 결과가 더 짧고 모든 날짜, `[[link]]`, URL, `` `code` `` 구간, **굵은 필드 레이블**을 그대로 유지할 때만 재작성을 허용하며, 그렇지 않으면 원본을 보존합니다. 고정(pinned) 카드는 절대 재작성되지 않으며, 원본은 `Arşiv/Topics-uyku.md`에 보관됩니다. | `hafiza sleep [--dry-run] [--model]` |
+| 3 | **시간적 지식 그래프** (Zep / Graphiti, 이중 시간) | `valid-from`과 `valid-to`를 갖는 추가 전용(append-only) JSONL 사실 저장소입니다. 새로운 사실이 들어오면 기존 사실을 삭제하는 대신 무효화 처리합니다. 특정 시점 조회(`--date 2026-11-01`), 전체 이력 확인, 검색, `Topics.md`의 날짜가 포함된 글머리 기호 가져오기를 지원합니다. | `hafiza facts now\|history\|search\|add\|import` |
 | 4 | **망각 곡선 / 점수 기반 메모리** (Ebbinghaus; Generative Agents) | 각 카드를 `0.45 · 최신성`(반감기 14일) + `0.25 · 사용량` + `0.20 · 진행 중인 작업` + `0.10 · 고정 여부`로 채점합니다. 탐욕 알고리즘으로 시작 예산 안에 가장 가치가 높은 카드들을 담으며, 제외된 카드도 검색은 계속 가능합니다. | `hafiza score [--budget N]` |
-| 5 | **점진적 공개 (Progressive disclosure)** | 세션 시작 시 약 1.5k자 분량의 맵(제목, 점수, 다음 단계)만 주입합니다. 에이전트는 필요할 때만 `Threads.md`나 아카이브에서 전체 카드를 가져옵니다. | `hafiza map`, `hafiza open "<title>"` |
+| 5 | **점진적 공개 (Progressive disclosure)** | 세션 시작 시 약 1.5k자 분량의 맵(제목, 점수, 다음 단계)만 주입합니다. 에이전트는 필요할 때만 `Topics.md`나 아카이브에서 전체 카드를 가져옵니다. | `hafiza map`, `hafiza open "<title>"` |
 | 6 | **컨텍스트 편집 + 메모리 도구** | `PostToolUse` 훅이 세션당 누적 도구 출력 크기를 추적하며, 120k, 250k, 400k자에 도달할 때마다 사실을 기록하고 무거운 읽기 작업은 위임하도록 에이전트에게 한 번씩 안내합니다. `hafiza write`는 출처 없는 항목의 기록을 거부합니다. | `hafiza write --topic T --text M --source S` |
 | 7 | **멀티 에이전트 컨텍스트 격리** | 전체 세션 이력을 서브에이전트에 전달하는 대신, 관련된 최신 출처 기반 사실과 활성 다음 단계만 담은 1.5k자 이하의 작업 패킷을 생성합니다. | `hafiza handoff <agent> "<task>"` |
 | 8 | **파라메트릭 메모리** (Titans, TTT, LoRA) | 파국적 망각과 비가역성 때문에 가중치에 직접 학습시키지 **않도록** 의도적으로 설계했습니다. 대신 향후 실험을 위해 검증되고 비밀 정보가 제거된 활성 사실들을 채팅 형식 JSONL로 내보냅니다. | `hafiza export-weights [path]` |
@@ -118,17 +120,17 @@ flowchart TB
 git clone https://github.com/gok8lp/layered-agent-memory.git
 cd layered-agent-memory
 ./install.sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza map
+HAFIZA_VAULT=$PWD/demo hafiza map
 ```
 
 데모 볼트를 대상으로 더 많은 읽기 전용 명령어를 실행해 볼 수 있습니다.
 
 ```sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza ram
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza score
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza open "NotePulse"
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza sleep --dry-run
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza handoff worker "review backup"
+HAFIZA_VAULT=$PWD/demo hafiza ram
+HAFIZA_VAULT=$PWD/demo hafiza score
+HAFIZA_VAULT=$PWD/demo hafiza open "NotePulse"
+HAFIZA_VAULT=$PWD/demo hafiza sleep --dry-run
+HAFIZA_VAULT=$PWD/demo hafiza handoff worker "review backup"
 ```
 
 ---
@@ -162,10 +164,10 @@ cd layered-agent-memory
 | `hafiza write` | `hafiza yaz` | `--topic K --text M --source S [--verified] [--author A] [--date D] [--coexist]` | 출처가 있는 사실을 시간 저장소에 추가(출처 없는 입력 거부) |
 | `hafiza facts` | `hafiza zaman` | `now [topic] [--date D]`, `history <topic>`, `search <query>`, `add`, `import [paths]` | 이중 시간 사실 조회, 검사 또는 가져오기 |
 | `hafiza sources` | `hafiza kaynak` | `audit [paths...]` | 날짜나 출처가 누락된 글머리 기호 줄 찾기 |
-| `hafiza score` | `hafiza puan` | `[--budget N]` | 망각 곡선 점수로 `Threads.md` 카드 순위 매기기 |
+| `hafiza score` | `hafiza puan` | `[--budget N]` | 망각 곡선 점수로 `Topics.md` 카드 순위 매기기 |
 | `hafiza map` | `hafiza acilis` | `[--hook claude\|duz] [--budget N]` | RAM 및 교훈 알림이 포함된 점진적 공개 맵 출력 |
-| `hafiza open` | `hafiza ac` | `<title fragment>` | `Threads.md` 또는 아카이브에서 전체 카드 텍스트 조회 |
-| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | `Threads.md` 통합, 대체된 항목 아카이브, 충돌 리포트 작성 |
+| `hafiza open` | `hafiza ac` | `<title fragment>` | `Topics.md` 또는 아카이브에서 전체 카드 텍스트 조회 |
+| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | `Topics.md` 통합, 대체된 항목 아카이브, 충돌 리포트 작성 |
 | `hafiza handoff` | `hafiza pano` | `<agent> "<task>" [--save] [--budget N]` | 다른 에이전트를 위한 1.5k자 이하의 격리된 컨텍스트 패킷 생성 |
 | `hafiza export-weights` | `hafiza agirlik-veri` | `[target]` | 검증되고 비밀 정보가 제거된 활성 사실을 채팅 JSONL로 내보내기(학습 없음) |
 | `hafiza observe` | `hafiza gozlem` | `scan`, `report [--days N] [--write]` | Claude/Codex/Antigravity 로그를 SQLite에 인덱싱하고 사용 리포트 출력 |

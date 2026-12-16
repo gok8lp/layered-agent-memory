@@ -5,15 +5,15 @@
 ## Modules (`hafiza/`)
 
 - `hafiza/hafiza.py` — Unified CLI entrypoint, English-to-Turkish command/subcommand/flag alias translator, and module dispatcher.
-- `hafiza/ortak.py` — Shared vault/state path resolution, `~/.config/hafiza/env` loader, `Threads.md` card parser, date extractor, secret regex filter, timestamped backups, and SHA-checked atomic writes.
-- `hafiza/ram.py` — Measures `Threads.md` and `Last-Session.md` character pressure against configured limits and triggers draining above the threshold (default 85%).
-- `hafiza/sayfala.py` — Pages oldest `Last-Session.md` session cards verbatim into monthly archive files while keeping at least the two newest cards in RAM.
-- `hafiza/puan.py` — Scores `Threads.md` cards by recency (14-day half-life), 30-day usage frequency, open-work markers, and pinned status for greedy budget selection.
+- `hafiza/ortak.py` — Shared vault/state path resolution, `~/.config/hafiza/env` loader, memory folder and file-name resolution (with legacy layout fallback), topic card parser, date extractor, secret regex filter, timestamped backups, and SHA-checked atomic writes.
+- `hafiza/ram.py` — Measures `Topics.md` and `Sessions.md` character pressure against configured limits and triggers draining above the threshold (default 85%).
+- `hafiza/sayfala.py` — Pages oldest `Sessions.md` session cards verbatim into monthly archive files while keeping at least the two newest cards in RAM.
+- `hafiza/puan.py` — Scores `Topics.md` topic cards by recency (14-day half-life), 30-day usage frequency, open-work markers, and pinned status for greedy budget selection.
 - `hafiza/acilis.py` — Generates the progressive-disclosure opening map (`map` / Claude `SessionStart` hook with RAM and lesson notices) and retrieves full cards on demand (`open`).
 - `hafiza/uyku.py` — Nightly consolidation: imports dated facts, archives superseded steps and low-scoring cards, optionally condenses long cards via `HAFIZA_MODEL_KOMUT` under strict preservation guardrails, and writes a conflict report.
-- `hafiza/zaman.py` — Append-only bi-temporal fact store (`valid-from`/`valid-to`) supporting sourced writes, superseding updates, point-in-time queries, topic history, search, and `Threads.md` import.
+- `hafiza/zaman.py` — Append-only bi-temporal fact store (`valid-from`/`valid-to`) supporting sourced writes, superseding updates, point-in-time queries, topic history, search, and `Topics.md` import.
 - `hafiza/kaynak.py` — Audits Markdown notes for bullet lines missing a `YYYY-MM-DD` date or source attribution.
-- `hafiza/pano.py` — Builds a ≤1.5k-char isolated handoff packet containing only relevant active facts and threads for another agent.
+- `hafiza/pano.py` — Builds a ≤1.5k-char isolated handoff packet containing only relevant active facts and topic cards for another agent.
 - `hafiza/agirlik_veri.py` — Exports verified, secret-free active facts into chat-format JSONL for future LoRA experiments (does not train models).
 - `hafiza/gozlem.py` — Incrementally scans Claude Code, Codex, and Antigravity session logs into SQLite and renders token, cache, cost, skill, and tool-error reports.
 - `hafiza/isyeri.py` — Creates, lists, and safely closes/merges isolated per-agent git worktrees while preserving branches.
@@ -37,11 +37,15 @@
 
 ### Vault (`$HAFIZA_VAULT`)
 
-- `<Companion>/Threads.md` — Active topic cards (`### Title` under `## Active Threads`), treated as working memory (default 8,000-char soft limit).
-- `<Companion>/Last-Session.md` — Recent session hand-off cards (`## YYYY-MM-DD HH:MM · label · id`), paged out oldest-first under RAM pressure (default 3,000-char soft limit).
-- `<Companion>/Kurallar.md` — Durable agent rules file written when accepting a lesson with `--target kurallar`.
-- `<Companion>/Arşiv/Last-Session-YYYY-MM.md` — Append-only monthly archives of verbatim paged-out session cards.
-- `<Companion>/Arşiv/Threads-uyku.md` — Append-only archive of superseded steps, low-scoring sleeping cards, and pre-condensation card originals.
+The memory folder is `memory/` (override with `HAFIZA_MEMORY_DIR`).
+
+- `memory/Topics.md` — Active topic cards (`### Title` under `## Active Topics`), treated as working memory (default 8,000-char soft limit).
+- `memory/Sessions.md` — Recent session cards (`## YYYY-MM-DD HH:MM · label · id`), paged out oldest-first under RAM pressure (default 3,000-char soft limit).
+- `memory/Kurallar.md` — Durable agent rules file written when accepting a lesson with `--target kurallar`.
+- `memory/Arşiv/Sessions-YYYY-MM.md` — Append-only monthly archives of verbatim paged-out session cards.
+- `memory/Arşiv/Topics-uyku.md` — Append-only archive of superseded steps, low-scoring sleeping cards, and pre-condensation card originals.
+
+Legacy layout: vaults using a `*Companion` folder with `Threads.md` / `Last-Session.md` (and `## Active Threads`, `Last-Session-YYYY-MM.md`, `Threads-uyku.md`) keep working with no config change; files are read and written under their existing names.
 - `knowledge/zaman-grafigi.jsonl` — Append-only bi-temporal fact log (`id`, topic, text, `valid-from`/`valid-to`, source, author, verification state).
 - `knowledge/uyku-raporu.md` — Latest nightly consolidation summary and active-fact conflict list.
 - `knowledge/sabah-ozeti.md` — Latest morning brief covering GitHub CI/issues, evals, sleep report, lessons, and observability.

@@ -1,4 +1,4 @@
-"""Hafıza araçlarının ortak parçaları: yollar, Threads kartları, tarih bulma, güvenli yazma.
+"""Hafıza araçlarının ortak parçaları: yollar, konu kartları, tarih bulma, güvenli yazma.
 
 Yalnız Python standart kütüphanesi.
 """
@@ -14,19 +14,80 @@ from datetime import date, datetime
 from pathlib import Path
 
 
-def _companion_yolu(vault: Path) -> Path:
-    ozel = os.environ.get("HAFIZA_COMPANION", "").strip()
-    if ozel:
-        return vault / ozel
+# Hafıza klasörü ve dosya adları. Her çift (yeni, eski): eski adlar yalnız geriye uyumluluk içindir;
+# eski düzendeki (Companion/Threads.md/Last-Session.md) vault'lar ayar değiştirmeden çalışmaya devam eder.
+HAFIZA_KLASORU = "memory"
+ESKI_KLASOR_SONEKI = "companion"  # eski düzen: adı "companion" ile biten klasör (büyük/küçük harf fark etmez)
+KONU_ADLARI = ("Topics.md", "Threads.md")
+OTURUM_ADLARI = ("Sessions.md", "Last-Session.md")
+AKTIF_BASLIKLAR = ("## Active Topics", "## Active Threads")
+
+
+def _hafiza_klasoru(vault: Path) -> Path:
+    """Sıra: HAFIZA_MEMORY_DIR, eski HAFIZA_COMPANION, var olan memory/, tek *companion klasörü, memory."""
+    for anahtar in ("HAFIZA_MEMORY_DIR", "HAFIZA_COMPANION"):
+        ozel = os.environ.get(anahtar, "").strip()
+        if ozel:
+            return vault / ozel
+    if (vault / HAFIZA_KLASORU).is_dir():
+        return vault / HAFIZA_KLASORU
     if vault.is_dir():
         adaylar = sorted(
             p for p in vault.iterdir()
-            if p.is_dir() and p.name.casefold().endswith("companion")
+            if p.is_dir() and p.name.casefold().endswith(ESKI_KLASOR_SONEKI)
         )
         if len(adaylar) == 1:
             return adaylar[0]
-    return vault / "Companion"
+    return vault / HAFIZA_KLASORU
 
+
+def _dosya_sec(klasor: Path, adlar: tuple[str, str]) -> Path:
+    """Yeni ad varsa onu, yoksa eski ad varsa onu, ikisi de yoksa yeni adı döndürür."""
+    yeni, eski = adlar
+    if not (klasor / yeni).exists() and (klasor / eski).exists():
+        return klasor / eski
+    return klasor / yeni
+
+
+def _aile(ad: str) -> tuple[str, str]:
+    """Dosya adının (yeni, eski) ad çiftini döndürür; bilinmeyen ad kendi başına kalır."""
+    for adlar in (KONU_ADLARI, OTURUM_ADLARI):
+        if ad in adlar:
+            return adlar
+    return (ad, ad)
+
+
+def ad_esdegerleri(ad: str) -> tuple[str, ...]:
+    """Bir dosya adı ve onun yeni/eski karşılığı (önce verilen ad). Ör. sınır ayarı anahtarları için."""
+    return tuple(dict.fromkeys((ad, *_aile(ad))))
+
+
+def _arsivler(adlar: tuple[str, str], ek: str) -> list[Path]:
+    """Arşiv klasöründe iki ad ailesinin (yeni ve eski) dosyalarını sıralı döndürür."""
+    if not ARSIV.is_dir():
+        return []
+    bulunan = {y for ad in adlar for y in ARSIV.glob(f"{Path(ad).stem}{ek}")}
+    return sorted(bulunan)
+
+
+def konu_arsivleri() -> list[Path]:
+    """Konu kartı arşivleri: Topics-*.md ve eski düzendeki Threads-*.md."""
+    return _arsivler(KONU_ADLARI, "-*.md")
+
+
+def oturum_arsivleri() -> list[Path]:
+    """Aylık oturum kartı arşivleri: Sessions-*.md ve eski düzendeki Last-Session-*.md."""
+    return _arsivler(OTURUM_ADLARI, "-*.md")
+
+
+def oturum_arsiv_yolu(ay: str) -> Path:
+    """Kullanılan düzene uyan aylık oturum arşivi (Sessions-YYYY-MM.md ya da Last-Session-YYYY-MM.md)."""
+    return ARSIV / f"{SESSIONS.stem}-{ay}.md"
+
+
+def uyku_arsiv_adi() -> str:
+    """Kullanılan düzene uyan uyku arşivi adı (Topics-uyku.md ya da Threads-uyku.md)."""
+    return f"{TOPICS.stem}-uyku.md"
 
 
 def _ayar_dosyasini_yukle() -> None:
@@ -52,14 +113,14 @@ def _ayar_dosyasini_yukle() -> None:
 _ayar_dosyasini_yukle()
 
 VAULT = Path(os.environ.get("HAFIZA_VAULT") or Path.cwd()).expanduser()
-COMPANION = _companion_yolu(VAULT)
-THREADS = COMPANION / "Threads.md"
-LAST_SESSION = COMPANION / "Last-Session.md"
-ARSIV = COMPANION / "Arşiv"
+MEMORY = _hafiza_klasoru(VAULT)
+TOPICS = _dosya_sec(MEMORY, KONU_ADLARI)
+SESSIONS = _dosya_sec(MEMORY, OTURUM_ADLARI)
+ARSIV = MEMORY / "Arşiv"
 DURUM = Path(os.environ.get("HAFIZA_DURUM") or Path.home() / ".local/state/hafiza").expanduser()
 
 TARIH = re.compile(r"\b(20\d\d)-(\d\d)-(\d\d)\b")
-AKTIF_BASLIK = "## Active Threads"
+AKTIF_BASLIK = AKTIF_BASLIKLAR[0]  # yeni dosyalar için; okuma iki başlığı da kabul eder
 # Sır kalıbı: "parola: x", "token=..." gibi değer taşıyan atamalar ve gerçek anahtar biçimleri.
 # "Veritabanı şifresi" gibi yapılacak iş cümleleri sır sayılmaz.
 GIZLI = re.compile(
@@ -71,7 +132,7 @@ GIZLI = re.compile(
 
 @dataclass
 class Kart:
-    """Threads.md içindeki tek bir ### konu kartı."""
+    """Topics.md içindeki tek bir ### konu kartı."""
 
     baslik: str  # "### " olmadan
     govde: str  # başlıktan sonraki metin, sondaki boşluk kırpılmış
@@ -97,14 +158,15 @@ def en_yeni_tarih(metin: str) -> date | None:
 
 
 def kartlari_ayir(metin: str) -> tuple[str, list[Kart], str]:
-    """Threads metnini (önsöz, aktif kartlar, sonsöz) olarak böler.
+    """Konu dosyası metnini (önsöz, aktif kartlar, sonsöz) olarak böler.
 
-    Önsöz: "## Active Threads" satırına kadar (dahil). Sonsöz: aktif bölümden sonraki
-    ilk "## " başlığından itibaren (ör. "## Closed Threads"). Birleştirme kayıpsızdır:
+    Önsöz: "## Active Topics" (eski düzende "## Active Threads") satırına kadar (dahil); başlık
+    önsözde kaldığı için yazarken dosyanın kullandığı başlık korunur. Sonsöz: aktif bölümden sonraki
+    ilk "## " başlığından itibaren (ör. "## Closed Topics"). Birleştirme kayıpsızdır:
     kartlari_birlestir(*kartlari_ayir(m)) yalnız kart sonlarındaki boşlukları düzenler.
     """
     satirlar = metin.splitlines(keepends=True)
-    bas = next((i for i, s in enumerate(satirlar) if s.strip() == AKTIF_BASLIK), None)
+    bas = next((i for i, s in enumerate(satirlar) if s.strip() in AKTIF_BASLIKLAR), None)
     if bas is None:
         return metin, [], ""
     onsoz = "".join(satirlar[: bas + 1])
@@ -168,7 +230,7 @@ def sona_ekle(yol: Path, baslik_satiri: str, blok: str) -> Path:
 
 
 def yazici_makine_mi() -> tuple[bool, str]:
-    """HAFIZA_YAZICI_MAKINE ayarlıysa yalnız o makine Threads/Last-Session'ı yeniden yazar.
+    """HAFIZA_YAZICI_MAKINE ayarlıysa yalnız o makine konu/oturum dosyalarını yeniden yazar.
     Vault git ile birden çok makinede eşitleniyorsa iki makinenin aynı anda boşaltması çakışır."""
     yazici = os.environ.get("HAFIZA_YAZICI_MAKINE", "").strip()
     bu = socket.gethostname()

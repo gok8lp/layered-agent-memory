@@ -1,4 +1,4 @@
-"""Unutma eğrisi: Threads kartlarını yenilik, kullanım, açıklık ve sabitliğe göre puanlar."""
+"""Unutma eğrisi: konu kartlarını yenilik, kullanım, açıklık ve sabitliğe göre puanlar."""
 from __future__ import annotations
 
 import argparse
@@ -49,10 +49,9 @@ def kullanim_say(basliklar: list[str], gun: int = 30) -> dict[str, int]:
         return {}
     sinir_ts = (ortak.simdi() - timedelta(days=gun)).timestamp()
     adaylar: list[Path] = []
-    if ortak.LAST_SESSION.is_file():
-        adaylar.append(ortak.LAST_SESSION)
-    if ortak.ARSIV.is_dir():
-        adaylar.extend(sorted(ortak.ARSIV.glob("Last-Session-*.md")))
+    if ortak.SESSIONS.is_file():
+        adaylar.append(ortak.SESSIONS)
+    adaylar.extend(ortak.oturum_arsivleri())
     receipts = ortak.VAULT / "receipts"
     if receipts.is_dir():
         adaylar.extend(sorted(receipts.glob("*.md")))
@@ -88,7 +87,7 @@ def sabit_mi(kart: ortak.Kart) -> bool:
 
 
 def kart_puani(kart: ortak.Kart, bugun: date, kullanim: int) -> float:
-    """Tek bir Threads kartının unutma eğrisi puanını (0..2 arası) hesaplar."""
+    """Tek bir konu kartının unutma eğrisi puanını (0..2 arası) hesaplar."""
     en_yeni = ortak.en_yeni_tarih(kart.metin())
     if en_yeni is None:
         yenilik = 0.2
@@ -141,11 +140,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--butce", type=int, default=8000)
     args = parser.parse_args(argv)
 
-    if not ortak.THREADS.is_file():
-        print("Threads.md bulunamadı.")
+    if not ortak.TOPICS.is_file():
+        print(f"{ortak.TOPICS.name} bulunamadı.")
         return 0
 
-    _, kartlar, _ = ortak.kartlari_ayir(ortak.THREADS.read_text(encoding="utf-8"))
+    _, kartlar, _ = ortak.kartlari_ayir(ortak.TOPICS.read_text(encoding="utf-8"))
     bugun = ortak.simdi().date()
     kullanimlar = kullanim_say([k.baslik for k in kartlar])
     secilenler, _ = sec(kartlar, args.butce, bugun=bugun)

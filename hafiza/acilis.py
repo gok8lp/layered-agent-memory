@@ -55,10 +55,10 @@ def harita(butce: int = 1400) -> str:
         return ""
     if butce <= len(baslik):
         return baslik[:butce]
-    if not ortak.THREADS.is_file():
+    if not ortak.TOPICS.is_file():
         return baslik
 
-    _, kartlar, _ = ortak.kartlari_ayir(ortak.THREADS.read_text(encoding="utf-8"))
+    _, kartlar, _ = ortak.kartlari_ayir(ortak.TOPICS.read_text(encoding="utf-8"))
     kartlar = [k for k in kartlar if not GIZLI.search(k.baslik)]
     if not kartlar:
         return baslik
@@ -126,13 +126,13 @@ def _arsiv_ara(aranan: str) -> list[str]:
 
 
 def ac(parca: str) -> str:
-    """Threads'te ya da Arşiv'de başlığı eşleşen kartların tam metnini döndürür."""
+    """Konu dosyasında ya da Arşiv'de başlığı eşleşen kartların tam metnini döndürür."""
     aranan = _kucult(parca.strip())
     if not aranan:
         return "bulunamadı"
 
-    if ortak.THREADS.is_file():
-        _, kartlar, _ = ortak.kartlari_ayir(ortak.THREADS.read_text(encoding="utf-8"))
+    if ortak.TOPICS.is_file():
+        _, kartlar, _ = ortak.kartlari_ayir(ortak.TOPICS.read_text(encoding="utf-8"))
         eslesen = [
             _gizli_satir_temizle(k.metin())
             for k in kartlar

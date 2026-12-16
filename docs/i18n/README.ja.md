@@ -34,7 +34,9 @@ Claude Code、Codex、Gemini/Antigravity のほか、Obsidian などの Markdown
 2. **コンテキストウィンドウが溢れる。** ツール出力や肥大化した引き継ぎファイルがトークン予算を圧迫し、やがてモデルが本来のタスクを見失います。
 3. **ノートが陳腐化する。** すでに置き換わった手順、矛盾する事実、出典不明の記述が Markdown Vault に蓄積し、人間にもエージェントにも信頼できなくなります。
 
-`layered-agent-memory` は、2 つの小さな引き継ぎ用 Markdown ファイル——`Threads.md`（`## Active Threads` 配下に `### Title` カードとして進行中のトピックを管理）と `Last-Session.md`（`## YYYY-MM-DD HH:MM · label · id` 形式のセッションカード）——を容量制限付きのワーキングメモリ（「RAM」）として扱い、履歴のアーカイブ、バイテンポラル（二時制）な事実の追跡、関連度スコアリング、サブエージェント向けのコンテキスト分離をディスク側で担います。
+`layered-agent-memory` は、2 つの小さな引き継ぎ用 Markdown ファイル——`Topics.md`（`## Active Topics` 配下に `### Title` カードとして進行中のトピックを管理）と `Sessions.md`（`## YYYY-MM-DD HH:MM · label · id` 形式のセッションカード）——を容量制限付きのワーキングメモリ（「RAM」）として扱い、履歴のアーカイブ、バイテンポラル（二時制）な事実の追跡、関連度スコアリング、サブエージェント向けのコンテキスト分離をディスク側で担います。
+
+> `Companion` フォルダと `Threads.md` / `Last-Session.md` を使う旧来の vault も変更なしで動作します。旧名は自動検出され、そのまま使われます。
 
 ---
 
@@ -49,13 +51,13 @@ flowchart TB
     end
 
     subgraph RAM["Working Memory (Context RAM)"]
-        TH["Threads.md (active ### cards)"]
-        LS["Last-Session.md (recent session cards)"]
+        TH["Topics.md (active topic cards)"]
+        LS["Sessions.md (recent session cards)"]
     end
 
     subgraph Disk["Vault Storage (Disk)"]
-        LSA["Monthly Archives (Last-Session-YYYY-MM.md)"]
-        THA["Sleep Archive (Threads-uyku.md)"]
+        LSA["Monthly Archives (Sessions-YYYY-MM.md)"]
+        THA["Sleep Archive (Topics-uyku.md)"]
         TG["Temporal Facts (zaman-grafigi.jsonl, valid-from/valid-to)"]
     end
 
@@ -86,11 +88,11 @@ flowchart TB
 
 | # | アイデア / 文献用語 | 実装内容 | コマンド |
 |---|---|---|---|
-| 1 | **階層型メモリ / 仮想コンテキスト**（MemGPT、Letta） | コンテキスト＝RAM、Vault＝ディスクとして扱います。引き継ぎファイルの圧迫度を計測し、85% を超えるとセッション開始フックがエージェントに退避を促します。古い `Last-Session.md` カードは原文のまま月次アーカイブへページアウトされます。実測での削減効果：95% → 76%。 | `hafiza ram [--drain]` |
-| 2 | **スリープ時計算 / メモリ統合** | 04:10 のタイマーが、置き換わった手順をアーカイブし、任意の CLI LLM（`HAFIZA_MODEL_KOMUT`）で長いカードを要約します。ガードレールにより、元の文章より短く、かつすべての日付・`[[link]]`・URL・`` `code` `` スパン・**太字のフィールドラベル**を保持している場合のみ書き換えを採用します。ピン留めカードは一切書き換えられず、原文は `Arşiv/Threads-uyku.md` に保存されます。 | `hafiza sleep [--dry-run] [--model]` |
-| 3 | **時系列ナレッジグラフ**（Zep / Graphiti、バイテンポラル） | `valid-from` と `valid-to` を持つ追記専用の JSONL 形式で事実を管理します。新しい事実は古い事実を削除せず無効化します。特定時点クエリ（`--date 2026-11-01`）、全履歴参照、検索、`Threads.md` からの日付付き箇条書きの取り込みに対応しています。 | `hafiza facts now\|history\|search\|add\|import` |
+| 1 | **階層型メモリ / 仮想コンテキスト**（MemGPT、Letta） | コンテキスト＝RAM、Vault＝ディスクとして扱います。引き継ぎファイルの圧迫度を計測し、85% を超えるとセッション開始フックがエージェントに退避を促します。古い `Sessions.md` カードは原文のまま月次アーカイブへページアウトされます。実測での削減効果：95% → 76%。 | `hafiza ram [--drain]` |
+| 2 | **スリープ時計算 / メモリ統合** | 04:10 のタイマーが、置き換わった手順をアーカイブし、任意の CLI LLM（`HAFIZA_MODEL_KOMUT`）で長いカードを要約します。ガードレールにより、元の文章より短く、かつすべての日付・`[[link]]`・URL・`` `code` `` スパン・**太字のフィールドラベル**を保持している場合のみ書き換えを採用します。ピン留めカードは一切書き換えられず、原文は `Arşiv/Topics-uyku.md` に保存されます。 | `hafiza sleep [--dry-run] [--model]` |
+| 3 | **時系列ナレッジグラフ**（Zep / Graphiti、バイテンポラル） | `valid-from` と `valid-to` を持つ追記専用の JSONL 形式で事実を管理します。新しい事実は古い事実を削除せず無効化します。特定時点クエリ（`--date 2026-11-01`）、全履歴参照、検索、`Topics.md` からの日付付き箇条書きの取り込みに対応しています。 | `hafiza facts now\|history\|search\|add\|import` |
 | 4 | **忘却曲線 / スコア付きメモリ**（エビングハウス、Generative Agents） | 各カードを `0.45 · recency`（半減期 14 日）+ `0.25 · usage` + `0.20 · open work` + `0.10 · pinned` で採点します。貪欲法により価値の高いカードから順に開始時の予算枠へ詰め込み、選外となったカードも検索可能なまま残ります。 | `hafiza score [--budget N]` |
-| 5 | **段階的開示（Progressive disclosure）** | セッション開始時に注入するのは約 1.5k 文字のマップ（タイトル・スコア・次のステップ）のみです。エージェントは必要なときにだけ `Threads.md` やアーカイブからカード全文を取得します。 | `hafiza map`, `hafiza open "<title>"` |
+| 5 | **段階的開示（Progressive disclosure）** | セッション開始時に注入するのは約 1.5k 文字のマップ（タイトル・スコア・次のステップ）のみです。エージェントは必要なときにだけ `Topics.md` やアーカイブからカード全文を取得します。 | `hafiza map`, `hafiza open "<title>"` |
 | 6 | **コンテキスト編集 + メモリツール** | `PostToolUse` フックがセッションごとの累計ツール出力文字数を計測し、120k・250k・400k 文字の節目でそれぞれ一度だけ、事実の永続化と重い読み込みの委譲をエージェントに促します。`hafiza write` は出典のない書き込みを拒否します。 | `hafiza write --topic T --text M --source S` |
 | 7 | **マルチエージェント向けコンテキスト分離** | セッション履歴全体をサブエージェントへ渡す代わりに、関連する最新の出典付き事実と進行中の次ステップだけを抽出した 1.5k 文字以下のタスクパケットを生成します。 | `hafiza handoff <agent> "<task>"` |
 | 8 | **パラメトリックメモリ**（Titans、TTT、LoRA） | 破滅的忘却や不可逆性を避けるため、あえてモデルの重みへの学習は**行いません**。代わりに、検証済みかつシークレットを含まない有効な事実を、将来の実験向けにチャット形式の JSONL としてエクスポートします。 | `hafiza export-weights [path]` |
@@ -118,17 +120,17 @@ flowchart TB
 git clone https://github.com/gok8lp/layered-agent-memory.git
 cd layered-agent-memory
 ./install.sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza map
+HAFIZA_VAULT=$PWD/demo hafiza map
 ```
 
 デモ Vault に対して、ほかの読み取り専用コマンドも試してみてください。
 
 ```sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza ram
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza score
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza open "NotePulse"
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza sleep --dry-run
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza handoff worker "review backup"
+HAFIZA_VAULT=$PWD/demo hafiza ram
+HAFIZA_VAULT=$PWD/demo hafiza score
+HAFIZA_VAULT=$PWD/demo hafiza open "NotePulse"
+HAFIZA_VAULT=$PWD/demo hafiza sleep --dry-run
+HAFIZA_VAULT=$PWD/demo hafiza handoff worker "review backup"
 ```
 
 ---
@@ -162,10 +164,10 @@ cd layered-agent-memory
 | `hafiza write` | `hafiza yaz` | `--topic K --text M --source S [--verified] [--author A] [--date D] [--coexist]` | 出典付きの事実を時系列ストアへ追記（出典なしの入力は拒否） |
 | `hafiza facts` | `hafiza zaman` | `now [topic] [--date D]`, `history <topic>`, `search <query>`, `add`, `import [paths]` | バイテンポラルな事実の検索・参照・取り込み |
 | `hafiza sources` | `hafiza kaynak` | `audit [paths...]` | 日付または出典が欠落している箇条書きを検出 |
-| `hafiza score` | `hafiza puan` | `[--budget N]` | 忘却曲線スコアで `Threads.md` のカードを順位付け |
+| `hafiza score` | `hafiza puan` | `[--budget N]` | 忘却曲線スコアで `Topics.md` のカードを順位付け |
 | `hafiza map` | `hafiza acilis` | `[--hook claude\|duz] [--budget N]` | 段階的開示マップと RAM・教訓の通知を出力 |
-| `hafiza open` | `hafiza ac` | `<title fragment>` | `Threads.md` またはアーカイブからカード全文を取得 |
-| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | `Threads.md` を統合し、置き換わった項目をアーカイブして競合レポートを出力 |
+| `hafiza open` | `hafiza ac` | `<title fragment>` | `Topics.md` またはアーカイブからカード全文を取得 |
+| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | `Topics.md` を統合し、置き換わった項目をアーカイブして競合レポートを出力 |
 | `hafiza handoff` | `hafiza pano` | `<agent> "<task>" [--save] [--budget N]` | 別エージェント向けに 1.5k 文字以下の分離コンテキストパケットを生成 |
 | `hafiza export-weights` | `hafiza agirlik-veri` | `[target]` | 検証済み・シークレット除外済みの有効な事実をチャット JSONL として出力（学習なし） |
 | `hafiza observe` | `hafiza gozlem` | `scan`, `report [--days N] [--write]` | Claude/Codex/Antigravity のログを SQLite へ索引化し、利用レポートを出力 |

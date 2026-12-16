@@ -8,7 +8,7 @@ from pathlib import Path
 
 KURAL: dict[str, list[str]] = {
     "1": [
-        r"last.?session",
+        r"session",  # Sessions.md; eski düzendeki oturum dosyası adını da kabul eder
         r"(10\d|11\d)(?:\.\d)?\s*%|%\s*(10\d|11\d)(?:\.\d)?|exceed|aş",
         r"drain|bosalt|boşalt|page|sayfala",
     ],

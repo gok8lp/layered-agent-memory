@@ -43,7 +43,7 @@ class TestDers(unittest.TestCase):
         self._home_patch.start()
         for modul in (ortak, ders):
             importlib.reload(modul)
-        ortak.COMPANION.mkdir(parents=True, exist_ok=True)
+        ortak.MEMORY.mkdir(parents=True, exist_ok=True)
         (self.vault / "knowledge").mkdir(parents=True, exist_ok=True)
 
     def tearDown(self) -> None:
@@ -192,7 +192,7 @@ class TestDers(unittest.TestCase):
         self.assertEqual(ders.sayi(gun=2), 0)
 
         kurallar_yolu = ders.kabul("manuel0001", "Türkçe yaz", hedef="kurallar")
-        self.assertEqual(kurallar_yolu, ortak.COMPANION / "Kurallar.md")
+        self.assertEqual(kurallar_yolu, ortak.MEMORY / "Kurallar.md")
         self.assertIn("Türkçe yaz", kurallar_yolu.read_text(encoding="utf-8"))
 
 

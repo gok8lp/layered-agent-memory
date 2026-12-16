@@ -34,7 +34,9 @@ Agentes de programação compartilham três falhas recorrentes quando usados em 
 2. **Janelas de contexto enchem.** Saídas de ferramentas e arquivos longos de passagem de bastão consomem o orçamento de tokens até o modelo perder o foco da tarefa real.
 3. **Notas apodrecem.** Vaults Markdown acumulam etapas ultrapassadas, fatos conflitantes e afirmações sem fonte nos quais nem humanos nem agentes conseguem confiar.
 
-O `layered-agent-memory` trata dois pequenos arquivos Markdown de passagem de contexto — `Threads.md` (tópicos ativos como cards `### Title` sob `## Active Threads`) e `Last-Session.md` (cards de sessão no formato `## YYYY-MM-DD HH:MM · label · id`) — como memória de trabalho limitada ("RAM"), enquanto arquiva histórico, rastreia fatos bitemporais, pontua relevância e isola o contexto de subagentes em disco.
+O `layered-agent-memory` trata dois pequenos arquivos Markdown de passagem de contexto — `Topics.md` (tópicos ativos como cards `### Title` sob `## Active Topics`) e `Sessions.md` (cards de sessão no formato `## YYYY-MM-DD HH:MM · label · id`) — como memória de trabalho limitada ("RAM"), enquanto arquiva histórico, rastreia fatos bitemporais, pontua relevância e isola o contexto de subagentes em disco.
+
+> Vaults antigos com uma pasta `Companion` e `Threads.md` / `Last-Session.md` continuam funcionando sem mudanças; os nomes antigos são detectados e mantidos.
 
 ---
 
@@ -49,13 +51,13 @@ flowchart TB
     end
 
     subgraph RAM["Working Memory (Context RAM)"]
-        TH["Threads.md (active ### cards)"]
-        LS["Last-Session.md (recent session cards)"]
+        TH["Topics.md (active topic cards)"]
+        LS["Sessions.md (recent session cards)"]
     end
 
     subgraph Disk["Vault Storage (Disk)"]
-        LSA["Monthly Archives (Last-Session-YYYY-MM.md)"]
-        THA["Sleep Archive (Threads-uyku.md)"]
+        LSA["Monthly Archives (Sessions-YYYY-MM.md)"]
+        THA["Sleep Archive (Topics-uyku.md)"]
         TG["Temporal Facts (zaman-grafigi.jsonl, valid-from/valid-to)"]
     end
 
@@ -86,11 +88,11 @@ Para um detalhamento módulo por módulo e dos arquivos de dados, consulte [docs
 
 | # | Ideia / Termo da literatura | Implementação | Comando |
 |---|---|---|---|
-| 1 | **Memória hierárquica / contexto virtual** (MemGPT, Letta) | Contexto = RAM, vault = disco. Mede a pressão dos arquivos de passagem; acima de 85%, o hook de início de sessão avisa o agente para drenar. Os cards mais antigos de `Last-Session.md` são paginados literalmente para arquivos de arquivamento mensal. Redução medida: 95% → 76%. | `hafiza ram [--drain]` |
-| 2 | **Computação durante o sono / consolidação de memória** | Um timer às 04:10 arquiva etapas superadas e condensa cards longos usando qualquer LLM via CLI (`HAFIZA_MODEL_KOMUT`). Uma barreira de segurança só aceita a reescrita se ela for mais curta e preservar todas as datas, `[[link]]`, URLs, trechos `` `code` `` e **rótulos de campo em negrito**; caso contrário, o original permanece. Cards fixados nunca são reescritos; os originais vão para `Arşiv/Threads-uyku.md`. | `hafiza sleep [--dry-run] [--model]` |
-| 3 | **Grafo de conhecimento temporal** (Zep / Graphiti, bitemporal) | Arquivo JSONL somente de anexação com fatos contendo `valid-from` e `valid-to`. Fatos novos invalidam os anteriores em vez de apagá-los. Suporta consultas em um ponto no tempo (`--date 2026-11-01`), histórico completo, busca e importação de tópicos datados a partir de `Threads.md`. | `hafiza facts now\|history\|search\|add\|import` |
+| 1 | **Memória hierárquica / contexto virtual** (MemGPT, Letta) | Contexto = RAM, vault = disco. Mede a pressão dos arquivos de passagem; acima de 85%, o hook de início de sessão avisa o agente para drenar. Os cards mais antigos de `Sessions.md` são paginados literalmente para arquivos de arquivamento mensal. Redução medida: 95% → 76%. | `hafiza ram [--drain]` |
+| 2 | **Computação durante o sono / consolidação de memória** | Um timer às 04:10 arquiva etapas superadas e condensa cards longos usando qualquer LLM via CLI (`HAFIZA_MODEL_KOMUT`). Uma barreira de segurança só aceita a reescrita se ela for mais curta e preservar todas as datas, `[[link]]`, URLs, trechos `` `code` `` e **rótulos de campo em negrito**; caso contrário, o original permanece. Cards fixados nunca são reescritos; os originais vão para `Arşiv/Topics-uyku.md`. | `hafiza sleep [--dry-run] [--model]` |
+| 3 | **Grafo de conhecimento temporal** (Zep / Graphiti, bitemporal) | Arquivo JSONL somente de anexação com fatos contendo `valid-from` e `valid-to`. Fatos novos invalidam os anteriores em vez de apagá-los. Suporta consultas em um ponto no tempo (`--date 2026-11-01`), histórico completo, busca e importação de tópicos datados a partir de `Topics.md`. | `hafiza facts now\|history\|search\|add\|import` |
 | 4 | **Curva do esquecimento / memória pontuada** (Ebbinghaus; Generative Agents) | Pontua cada card como `0.45 · recência` (meia-vida de 14 dias) + `0.25 · uso` + `0.20 · trabalho em aberto` + `0.10 · fixado`. Uma seleção gulosa encaixa os cards de maior valor no orçamento inicial; os descartados continuam pesquisáveis. | `hafiza score [--budget N]` |
-| 5 | **Divulgação progressiva** | O início da sessão injeta apenas um mapa de ~1,5k caracteres (título, pontuação, próximo passo). Os agentes buscam os cards completos — de `Threads.md` ou dos arquivos — somente quando necessário. | `hafiza map`, `hafiza open "<title>"` |
+| 5 | **Divulgação progressiva** | O início da sessão injeta apenas um mapa de ~1,5k caracteres (título, pontuação, próximo passo). Os agentes buscam os cards completos — de `Topics.md` ou dos arquivos — somente quando necessário. | `hafiza map`, `hafiza open "<title>"` |
 | 6 | **Edição de contexto + ferramenta de memória** | O hook `PostToolUse` acompanha o tamanho acumulado das saídas de ferramentas por sessão; em 120k, 250k e 400k caracteres, solicita uma vez ao agente que persista fatos e delegue leituras pesadas. `hafiza write` recusa registros sem fonte. | `hafiza write --topic T --text M --source S` |
 | 7 | **Isolamento de contexto para multiagente** | Monta um pacote de tarefa de ≤1,5k caracteres contendo apenas fatos vigentes com fonte e próximos passos ativos relevantes, em vez de repassar todo o histórico da sessão para um subagente. | `hafiza handoff <agent> "<task>"` |
 | 8 | **Memória paramétrica** (Titans, TTT, LoRA) | Deliberadamente **não** é treinada nos pesos do modelo (esquecimento catastrófico, irreversibilidade). Em vez disso, exporta fatos ativos verificados e livres de segredos em JSONL no formato de chat para experimentos futuros. | `hafiza export-weights [path]` |
@@ -118,17 +120,17 @@ Experimente a CLI no vault fictício incluído ([demo/README.md](../../demo/READ
 git clone https://github.com/gok8lp/layered-agent-memory.git
 cd layered-agent-memory
 ./install.sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza map
+HAFIZA_VAULT=$PWD/demo hafiza map
 ```
 
 Explore outros comandos somente leitura no vault de demonstração:
 
 ```sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza ram
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza score
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza open "NotePulse"
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza sleep --dry-run
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza handoff worker "review backup"
+HAFIZA_VAULT=$PWD/demo hafiza ram
+HAFIZA_VAULT=$PWD/demo hafiza score
+HAFIZA_VAULT=$PWD/demo hafiza open "NotePulse"
+HAFIZA_VAULT=$PWD/demo hafiza sleep --dry-run
+HAFIZA_VAULT=$PWD/demo hafiza handoff worker "review backup"
 ```
 
 ---
@@ -162,10 +164,10 @@ Todos os comandos, subcomandos e flags funcionam tanto em inglês quanto em turc
 | `hafiza write` | `hafiza yaz` | `--topic K --text M --source S [--verified] [--author A] [--date D] [--coexist]` | Anexar um fato com fonte ao armazenamento temporal (recusa entradas sem fonte) |
 | `hafiza facts` | `hafiza zaman` | `now [topic] [--date D]`, `history <topic>`, `search <query>`, `add`, `import [paths]` | Consultar, inspecionar ou importar fatos bitemporais |
 | `hafiza sources` | `hafiza kaynak` | `audit [paths...]` | Encontrar itens de lista sem data ou sem fonte |
-| `hafiza score` | `hafiza puan` | `[--budget N]` | Classificar os cards de `Threads.md` pela pontuação da curva do esquecimento |
+| `hafiza score` | `hafiza puan` | `[--budget N]` | Classificar os cards de `Topics.md` pela pontuação da curva do esquecimento |
 | `hafiza map` | `hafiza acilis` | `[--hook claude\|duz] [--budget N]` | Exibir o mapa de divulgação progressiva com avisos de RAM e lições |
-| `hafiza open` | `hafiza ac` | `<title fragment>` | Recuperar o texto completo de um card em `Threads.md` ou nos arquivos |
-| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | Consolidar `Threads.md`, arquivar itens superados e gerar relatório de conflitos |
+| `hafiza open` | `hafiza ac` | `<title fragment>` | Recuperar o texto completo de um card em `Topics.md` ou nos arquivos |
+| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | Consolidar `Topics.md`, arquivar itens superados e gerar relatório de conflitos |
 | `hafiza handoff` | `hafiza pano` | `<agent> "<task>" [--save] [--budget N]` | Gerar um pacote de contexto isolado de ≤1,5k caracteres para outro agente |
 | `hafiza export-weights` | `hafiza agirlik-veri` | `[target]` | Exportar fatos ativos verificados e sem segredos em JSONL de chat (sem treinamento) |
 | `hafiza observe` | `hafiza gozlem` | `scan`, `report [--days N] [--write]` | Indexar logs do Claude/Codex/Antigravity no SQLite e exibir relatório de uso |

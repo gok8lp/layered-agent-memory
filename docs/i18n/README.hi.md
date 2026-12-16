@@ -34,7 +34,9 @@ CLI कोडिंग एजेंटों के लिए सादे Markd
 2. **कॉन्टेक्स्ट विंडो भर जाती है।** टूल आउटपुट और लंबी हैंड-ऑफ़ फ़ाइलें टोकन बजट को खपाती रहती हैं, जिससे मॉडल असल काम की दिशा खो बैठता है।
 3. **नोट्स पुराने और बेकार हो जाते हैं।** Markdown वॉल्ट में पुराने हो चुके चरण, परस्पर विरोधी तथ्य और बिना स्रोत वाले दावे जमा हो जाते हैं, जिन पर न तो इंसान और न ही एजेंट भरोसा कर सकते हैं।
 
-`layered-agent-memory` दो छोटी Markdown हैंड-ऑफ़ फ़ाइलों—`Threads.md` (`## Active Threads` के अंतर्गत `### Title` कार्ड के रूप में सक्रिय विषय) और `Last-Session.md` (`## YYYY-MM-DD HH:MM · label · id` के रूप में सेशन कार्ड)—को सीमित वर्किंग मेमोरी ("RAM") की तरह संभालता है, जबकि इतिहास को आर्काइव करने, बाइ-टेम्पोरल तथ्यों को ट्रैक करने, प्रासंगिकता स्कोर करने और सब-एजेंट कॉन्टेक्स्ट को अलग रखने का काम डिस्क पर करता है।
+`layered-agent-memory` दो छोटी Markdown हैंड-ऑफ़ फ़ाइलों—`Topics.md` (`## Active Topics` के अंतर्गत `### Title` कार्ड के रूप में सक्रिय विषय) और `Sessions.md` (`## YYYY-MM-DD HH:MM · label · id` के रूप में सेशन कार्ड)—को सीमित वर्किंग मेमोरी ("RAM") की तरह संभालता है, जबकि इतिहास को आर्काइव करने, बाइ-टेम्पोरल तथ्यों को ट्रैक करने, प्रासंगिकता स्कोर करने और सब-एजेंट कॉन्टेक्स्ट को अलग रखने का काम डिस्क पर करता है।
+
+> `Companion` फ़ोल्डर और `Threads.md` / `Last-Session.md` वाले पुराने vault बिना बदलाव के काम करते रहते हैं; पुराने नाम पहचाने और बनाए रखे जाते हैं।
 
 ---
 
@@ -49,13 +51,13 @@ flowchart TB
     end
 
     subgraph RAM["Working Memory (Context RAM)"]
-        TH["Threads.md (active ### cards)"]
-        LS["Last-Session.md (recent session cards)"]
+        TH["Topics.md (active topic cards)"]
+        LS["Sessions.md (recent session cards)"]
     end
 
     subgraph Disk["Vault Storage (Disk)"]
-        LSA["Monthly Archives (Last-Session-YYYY-MM.md)"]
-        THA["Sleep Archive (Threads-uyku.md)"]
+        LSA["Monthly Archives (Sessions-YYYY-MM.md)"]
+        THA["Sleep Archive (Topics-uyku.md)"]
         TG["Temporal Facts (zaman-grafigi.jsonl, valid-from/valid-to)"]
     end
 
@@ -86,11 +88,11 @@ flowchart TB
 
 | # | विचार / शोध शब्दावली | कार्यान्वयन | कमांड |
 |---|---|---|---|
-| 1 | **हायरार्किकल मेमोरी / वर्चुअल कॉन्टेक्स्ट** (MemGPT, Letta) | कॉन्टेक्स्ट = RAM, वॉल्ट = डिस्क। हैंड-ऑफ़ दबाव मापता है; 85% से ऊपर जाने पर सेशन-स्टार्ट हुक एजेंट को खाली करने (drain) का निर्देश देता है। सबसे पुराने `Last-Session.md` कार्ड हूबहू मासिक आर्काइव फ़ाइलों में भेज दिए जाते हैं। मापी गई कमी: 95% → 76%। | `hafiza ram [--drain]` |
-| 2 | **स्लीप-टाइम कंप्यूट / मेमोरी कंसोलिडेशन** | 04:10 का टाइमर पुराने हो चुके चरणों को आर्काइव करता है और किसी भी CLI LLM (`HAFIZA_MODEL_KOMUT`) की मदद से लंबे कार्ड्स को संक्षिप्त करता है। गार्डरेल केवल तभी बदलाव स्वीकार करता है जब नया रूप छोटा हो और हर तारीख, `[[link]]`, URL, `` `code` `` स्पैन और **बोल्ड फ़ील्ड लेबल** सुरक्षित रहें; अन्यथा मूल पाठ बना रहता है। पिन किए गए कार्ड कभी नहीं बदले जाते; मूल प्रतियाँ `Arşiv/Threads-uyku.md` में जाती हैं। | `hafiza sleep [--dry-run] [--model]` |
-| 3 | **टेम्पोरल नॉलेज ग्राफ़** (Zep / Graphiti, बाइ-टेम्पोरल) | `valid-from` और `valid-to` के साथ तथ्यों की append-only JSONL फ़ाइल। नए तथ्य पुराने तथ्यों को हटाने के बजाय उन्हें अमान्य (invalidate) चिह्नित करते हैं। किसी विशेष समय की क्वेरी (`--date 2026-11-01`), पूरा इतिहास, खोज और `Threads.md` से तारीख वाले बुलेट्स इम्पोर्ट करने की सुविधा देता है। | `hafiza facts now\|history\|search\|add\|import` |
+| 1 | **हायरार्किकल मेमोरी / वर्चुअल कॉन्टेक्स्ट** (MemGPT, Letta) | कॉन्टेक्स्ट = RAM, वॉल्ट = डिस्क। हैंड-ऑफ़ दबाव मापता है; 85% से ऊपर जाने पर सेशन-स्टार्ट हुक एजेंट को खाली करने (drain) का निर्देश देता है। सबसे पुराने `Sessions.md` कार्ड हूबहू मासिक आर्काइव फ़ाइलों में भेज दिए जाते हैं। मापी गई कमी: 95% → 76%। | `hafiza ram [--drain]` |
+| 2 | **स्लीप-टाइम कंप्यूट / मेमोरी कंसोलिडेशन** | 04:10 का टाइमर पुराने हो चुके चरणों को आर्काइव करता है और किसी भी CLI LLM (`HAFIZA_MODEL_KOMUT`) की मदद से लंबे कार्ड्स को संक्षिप्त करता है। गार्डरेल केवल तभी बदलाव स्वीकार करता है जब नया रूप छोटा हो और हर तारीख, `[[link]]`, URL, `` `code` `` स्पैन और **बोल्ड फ़ील्ड लेबल** सुरक्षित रहें; अन्यथा मूल पाठ बना रहता है। पिन किए गए कार्ड कभी नहीं बदले जाते; मूल प्रतियाँ `Arşiv/Topics-uyku.md` में जाती हैं। | `hafiza sleep [--dry-run] [--model]` |
+| 3 | **टेम्पोरल नॉलेज ग्राफ़** (Zep / Graphiti, बाइ-टेम्पोरल) | `valid-from` और `valid-to` के साथ तथ्यों की append-only JSONL फ़ाइल। नए तथ्य पुराने तथ्यों को हटाने के बजाय उन्हें अमान्य (invalidate) चिह्नित करते हैं। किसी विशेष समय की क्वेरी (`--date 2026-11-01`), पूरा इतिहास, खोज और `Topics.md` से तारीख वाले बुलेट्स इम्पोर्ट करने की सुविधा देता है। | `hafiza facts now\|history\|search\|add\|import` |
 | 4 | **फ़ॉरगेटिंग कर्व / स्कोर्ड मेमोरी** (Ebbinghaus; Generative Agents) | प्रत्येक कार्ड को `0.45 · ताज़गी` (14-दिन की हाफ़-लाइफ़) + `0.25 · उपयोग` + `0.20 · खुला कार्य` + `0.10 · पिन` के आधार पर स्कोर किया जाता है। ग्रीडी चयन शुरुआती बजट में सबसे उपयोगी कार्ड्स को रखता है; बाहर छूटे कार्ड भी खोजे जा सकते हैं। | `hafiza score [--budget N]` |
-| 5 | **प्रोग्रेसिव डिस्क्लोज़र** | सेशन की शुरुआत में केवल ~1.5k अक्षरों का मानचित्र (शीर्षक, स्कोर, अगला चरण) दिया जाता है। एजेंट ज़रूरत पड़ने पर ही `Threads.md` या आर्काइव से पूरा कार्ड खींचते हैं। | `hafiza map`, `hafiza open "<title>"` |
+| 5 | **प्रोग्रेसिव डिस्क्लोज़र** | सेशन की शुरुआत में केवल ~1.5k अक्षरों का मानचित्र (शीर्षक, स्कोर, अगला चरण) दिया जाता है। एजेंट ज़रूरत पड़ने पर ही `Topics.md` या आर्काइव से पूरा कार्ड खींचते हैं। | `hafiza map`, `hafiza open "<title>"` |
 | 6 | **कॉन्टेक्स्ट एडिटिंग + मेमोरी टूल** | `PostToolUse` हुक प्रति सेशन कुल टूल-आउटपुट आकार ट्रैक करता है; 120k, 250k और 400k अक्षरों पर यह एजेंट को तथ्य सहेजने और भारी रीड्स को सौंपने के लिए एक बार सचेत करता है। `hafiza write` बिना स्रोत वाली प्रविष्टियों को अस्वीकार कर देता है। | `hafiza write --topic T --text M --source S` |
 | 7 | **मल्टी-एजेंट के लिए कॉन्टेक्स्ट आइसोलेशन** | किसी सब-एजेंट को पूरा सेशन इतिहास भेजने के बजाय केवल प्रासंगिक वर्तमान स्रोत-आधारित तथ्यों और सक्रिय अगले चरणों वाला ≤1.5k अक्षरों का टास्क पैकेट तैयार करता है। | `hafiza handoff <agent> "<task>"` |
 | 8 | **पैरामेट्रिक मेमोरी** (Titans, TTT, LoRA) | कैटास्ट्रॉफ़िक फ़ॉरगेटिंग और अपरिवर्तनीयता से बचने के लिए जानबूझकर वेट्स में ट्रेन **नहीं** किया जाता। इसके बजाय, भविष्य के प्रयोगों के लिए सत्यापित और सीक्रेट-मुक्त सक्रिय तथ्यों को चैट-फ़ॉर्मेट JSONL के रूप में एक्सपोर्ट करता है। | `hafiza export-weights [path]` |
@@ -118,17 +120,17 @@ flowchart TB
 git clone https://github.com/gok8lp/layered-agent-memory.git
 cd layered-agent-memory
 ./install.sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza map
+HAFIZA_VAULT=$PWD/demo hafiza map
 ```
 
 डेमो वॉल्ट पर कुछ और रीड-ओनली कमांड आज़माएँ:
 
 ```sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza ram
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza score
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza open "NotePulse"
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza sleep --dry-run
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza handoff worker "review backup"
+HAFIZA_VAULT=$PWD/demo hafiza ram
+HAFIZA_VAULT=$PWD/demo hafiza score
+HAFIZA_VAULT=$PWD/demo hafiza open "NotePulse"
+HAFIZA_VAULT=$PWD/demo hafiza sleep --dry-run
+HAFIZA_VAULT=$PWD/demo hafiza handoff worker "review backup"
 ```
 
 ---
@@ -162,10 +164,10 @@ cd layered-agent-memory
 | `hafiza write` | `hafiza yaz` | `--topic K --text M --source S [--verified] [--author A] [--date D] [--coexist]` | टेम्पोरल स्टोर में स्रोत-सहित तथ्य जोड़ना (बिना स्रोत वाला इनपुट अस्वीकार) |
 | `hafiza facts` | `hafiza zaman` | `now [topic] [--date D]`, `history <topic>`, `search <query>`, `add`, `import [paths]` | बाइ-टेम्पोरल तथ्यों की क्वेरी, निरीक्षण या इम्पोर्ट करना |
 | `hafiza sources` | `hafiza kaynak` | `audit [paths...]` | बिना तारीख या स्रोत वाली बुलेट पंक्तियाँ ढूँढना |
-| `hafiza score` | `hafiza puan` | `[--budget N]` | फ़ॉरगेटिंग-कर्व स्कोर के आधार पर `Threads.md` कार्ड्स को रैंक करना |
+| `hafiza score` | `hafiza puan` | `[--budget N]` | फ़ॉरगेटिंग-कर्व स्कोर के आधार पर `Topics.md` कार्ड्स को रैंक करना |
 | `hafiza map` | `hafiza acilis` | `[--hook claude\|duz] [--budget N]` | RAM और लेसन सूचनाओं के साथ प्रोग्रेसिव-डिस्क्लोज़र मैप प्रिंट करना |
-| `hafiza open` | `hafiza ac` | `<title fragment>` | `Threads.md` या आर्काइव से पूरा कार्ड टेक्स्ट प्राप्त करना |
-| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | `Threads.md` को समेकित करना, पुराने आइटम आर्काइव करना, कॉन्फ़्लिक्ट रिपोर्ट लिखना |
+| `hafiza open` | `hafiza ac` | `<title fragment>` | `Topics.md` या आर्काइव से पूरा कार्ड टेक्स्ट प्राप्त करना |
+| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | `Topics.md` को समेकित करना, पुराने आइटम आर्काइव करना, कॉन्फ़्लिक्ट रिपोर्ट लिखना |
 | `hafiza handoff` | `hafiza pano` | `<agent> "<task>" [--save] [--budget N]` | दूसरे एजेंट के लिए ≤1.5k अक्षरों का आइसोलेटेड कॉन्टेक्स्ट पैकेट बनाना |
 | `hafiza export-weights` | `hafiza agirlik-veri` | `[target]` | सत्यापित, सीक्रेट-मुक्त सक्रिय तथ्यों को चैट JSONL के रूप में एक्सपोर्ट करना (कोई ट्रेनिंग नहीं) |
 | `hafiza observe` | `hafiza gozlem` | `scan`, `report [--days N] [--write]` | Claude/Codex/Antigravity लॉग्स को SQLite में इंडेक्स करना और उपयोग रिपोर्ट प्रिंट करना |

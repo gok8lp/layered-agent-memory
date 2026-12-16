@@ -44,7 +44,7 @@ class TestPano(unittest.TestCase):
         self._home_patch = mock.patch.object(Path, "home", return_value=self.fake_home)
         self._home_patch.start()
         self._modulleri_yukle()
-        ortak.COMPANION.mkdir(parents=True, exist_ok=True)
+        ortak.MEMORY.mkdir(parents=True, exist_ok=True)
         ortak.ARSIV.mkdir(parents=True, exist_ok=True)
 
     def tearDown(self) -> None:
@@ -63,8 +63,8 @@ class TestPano(unittest.TestCase):
         guncel = zaman.ekle("Proje A/Sunucu", "Yeni sunucu sunucu-v2.example", "proje-a.md", "claude", "dogrulandi", "2026-12-01")
         zaman.ekle("Alakasız", "Başka konu bilgisi", "baska.md", "claude", "dogrulandi", "2026-12-05")
 
-        ortak.THREADS.write_text(
-            "# Threads\n\n## Active Threads\n"
+        ortak.TOPICS.write_text(
+            "# Topics\n\n## Active Topics\n"
             "### Proje A Uygulaması\n"
             "- **Sonraki adım:** Sunucu bağlantı testini çalıştır.\n"
             "### Yemek Tarifi\n"

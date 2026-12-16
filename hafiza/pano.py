@@ -62,10 +62,10 @@ def _kisalt(o: zaman.Olgu, en_cok: int = 180) -> zaman.Olgu:
 
 def _ilgili_kartlar(kelimeler: list[str], en_cok: int = 3) -> tuple[list[str], str | None]:
     """Görev kelimelerini başlıkta (2 puan) ya da gövdede (1 puan) taşıyan en ilgili kartlar."""
-    if not kelimeler or not ortak.THREADS.is_file():
+    if not kelimeler or not ortak.TOPICS.is_file():
         return [], None
     kelime_kumesi = set(kelimeler)
-    _, kartlar, _ = ortak.kartlari_ayir(ortak.THREADS.read_text(encoding="utf-8"))
+    _, kartlar, _ = ortak.kartlari_ayir(ortak.TOPICS.read_text(encoding="utf-8"))
     puanli: list[tuple[int, ortak.Kart]] = []
     for kart in kartlar:
         if _GIZLI.search(kart.baslik):
@@ -86,7 +86,7 @@ def _ilgili_kartlar(kelimeler: list[str], en_cok: int = 3) -> tuple[list[str], s
 
 
 def paket(gorev: str, alici: str, butce: int = 1500) -> str:
-    """Alıcıya görev için gerekli olgular ve ilgili Threads adımlarından oluşan kısa paket üretir."""
+    """Alıcıya görev için gerekli olgular ve ilgili konu kartı adımlarından oluşan kısa paket üretir."""
     if butce <= 0:
         return ""
     temiz_gorev = _gizli_temizle(gorev)
