@@ -21,7 +21,9 @@
 2. **نوافذ السياق تمتلئ.** تستهلك مخرجات الأدوات وملفات التسليم الطويلة ميزانية التوكنات حتى يفقد النموذج تركيزه على المهمة الفعلية.
 3. **الملاحظات تتقادم وتفسد.** تتراكم في مخازن Markdown خطوات متجاوَزة، وحقائق متضاربة، وادعاءات بلا مصدر لا يمكن للبشر ولا للوكلاء الوثوق بها.
 
-يتعامل `layered-agent-memory` مع ملفَّي تسليم صغيرين بصيغة Markdown — وهما `Threads.md` (المواضيع النشطة على هيئة بطاقات `### Title` تحت قسم `## Active Threads`) و`Last-Session.md` (بطاقات الجلسات بصيغة `## YYYY-MM-DD HH:MM · label · id`) — بوصفهما ذاكرة عمل محدودة السعة («RAM»)، بينما يتولى على القرص أرشفة السجل التاريخي، وتتبع الحقائق ثنائية الزمن، وتقييم الأهمية، وعزل سياق الوكلاء الفرعيين.
+يتعامل `layered-agent-memory` مع ملفَّي تسليم صغيرين بصيغة Markdown — وهما `Topics.md` (المواضيع النشطة على هيئة بطاقات `### Title` تحت قسم `## Active Topics`) و`Sessions.md` (بطاقات الجلسات بصيغة `## YYYY-MM-DD HH:MM · label · id`) — بوصفهما ذاكرة عمل محدودة السعة («RAM»)، بينما يتولى على القرص أرشفة السجل التاريخي، وتتبع الحقائق ثنائية الزمن، وتقييم الأهمية، وعزل سياق الوكلاء الفرعيين.
+
+> المخازن القديمة التي تستخدم مجلد `Companion` مع `Threads.md` / `Last-Session.md` تبقى تعمل دون تغيير؛ تُكتشف الأسماء القديمة وتُحفظ.
 
 ---
 
@@ -36,13 +38,13 @@ flowchart TB
     end
 
     subgraph RAM["Working Memory (Context RAM)"]
-        TH["Threads.md (active ### cards)"]
-        LS["Last-Session.md (recent session cards)"]
+        TH["Topics.md (active topic cards)"]
+        LS["Sessions.md (recent session cards)"]
     end
 
     subgraph Disk["Vault Storage (Disk)"]
-        LSA["Monthly Archives (Last-Session-YYYY-MM.md)"]
-        THA["Sleep Archive (Threads-uyku.md)"]
+        LSA["Monthly Archives (Sessions-YYYY-MM.md)"]
+        THA["Sleep Archive (Topics-uyku.md)"]
         TG["Temporal Facts (zaman-grafigi.jsonl, valid-from/valid-to)"]
     end
 
@@ -73,11 +75,11 @@ flowchart TB
 
 | # | الفكرة / المصطلح في الأدبيات | التنفيذ | الأمر |
 |---|---|---|---|
-| 1 | **الذاكرة الهرمية / السياق الافتراضي** (MemGPT، Letta) | السياق = RAM، والمخزن = القرص. يقيس ضغط ملفات تسليم السياق؛ وعند تجاوز 85% ينبّه خطاف بدء الجلسة الوكيل إلى تفريغ الفائض. تُرحَّل أقدم بطاقات `Last-Session.md` حرفياً إلى ملفات أرشيف شهرية. الانخفاض الفعلي المسجَّل: من 95% إلى 76%. | `hafiza ram [--drain]` |
-| 2 | **حوسبة وقت النوم / دمج الذاكرة** | مؤقِّت عند الساعة 04:10 يؤرشف الخطوات المتجاوَزة ويلخّص البطاقات الطويلة عبر أي نموذج لغوي يعمل من سطر الأوامر (`HAFIZA_MODEL_KOMUT`). لا يقبل صمّام الأمان الصياغة الجديدة إلا إذا كانت أقصر وحافظت على كل تاريخ، ورابط `[[link]]`، وعنوان URL، ومقطع `` `code` ``، و**تسمية حقل بخط عريض**؛ وإلا يبقى النص الأصلي كما هو. لا تُعاد صياغة البطاقات المثبَّتة أبداً، وتُحفَظ النسخ الأصلية في `Arşiv/Threads-uyku.md`. | `hafiza sleep [--dry-run] [--model]` |
-| 3 | **مخطط المعرفة الزمني** (Zep / Graphiti، ثنائي الزمن) | ملف JSONL للإلحاق فقط يضم الحقائق مع حقلَي `valid-from` و`valid-to`. الحقائق الجديدة تُبطِل سريان الحقائق القديمة بدلاً من حذفها. يدعم الاستعلام عند نقطة زمنية محددة (`--date 2026-11-01`)، والسجل الكامل، والبحث، واستيراد النقاط المؤرَّخة من `Threads.md`. | `hafiza facts now\|history\|search\|add\|import` |
+| 1 | **الذاكرة الهرمية / السياق الافتراضي** (MemGPT، Letta) | السياق = RAM، والمخزن = القرص. يقيس ضغط ملفات تسليم السياق؛ وعند تجاوز 85% ينبّه خطاف بدء الجلسة الوكيل إلى تفريغ الفائض. تُرحَّل أقدم بطاقات `Sessions.md` حرفياً إلى ملفات أرشيف شهرية. الانخفاض الفعلي المسجَّل: من 95% إلى 76%. | `hafiza ram [--drain]` |
+| 2 | **حوسبة وقت النوم / دمج الذاكرة** | مؤقِّت عند الساعة 04:10 يؤرشف الخطوات المتجاوَزة ويلخّص البطاقات الطويلة عبر أي نموذج لغوي يعمل من سطر الأوامر (`HAFIZA_MODEL_KOMUT`). لا يقبل صمّام الأمان الصياغة الجديدة إلا إذا كانت أقصر وحافظت على كل تاريخ، ورابط `[[link]]`، وعنوان URL، ومقطع `` `code` ``، و**تسمية حقل بخط عريض**؛ وإلا يبقى النص الأصلي كما هو. لا تُعاد صياغة البطاقات المثبَّتة أبداً، وتُحفَظ النسخ الأصلية في `Arşiv/Topics-uyku.md`. | `hafiza sleep [--dry-run] [--model]` |
+| 3 | **مخطط المعرفة الزمني** (Zep / Graphiti، ثنائي الزمن) | ملف JSONL للإلحاق فقط يضم الحقائق مع حقلَي `valid-from` و`valid-to`. الحقائق الجديدة تُبطِل سريان الحقائق القديمة بدلاً من حذفها. يدعم الاستعلام عند نقطة زمنية محددة (`--date 2026-11-01`)، والسجل الكامل، والبحث، واستيراد النقاط المؤرَّخة من `Topics.md`. | `hafiza facts now\|history\|search\|add\|import` |
 | 4 | **منحنى النسيان / الذاكرة الموزونة** (إبنغهاوس؛ Generative Agents) | يحسب درجة كل بطاقة وفق المعادلة `0.45 · recency` (نصف عمر 14 يوماً) + `0.25 · usage` + `0.20 · open work` + `0.10 · pinned`. يختار الانتقاء الجشع البطاقات الأعلى قيمة لملء ميزانية افتتاح الجلسة، بينما تظل البطاقات المستبعَدة قابلة للبحث. | `hafiza score [--budget N]` |
-| 5 | **الكشف التدريجي (Progressive disclosure)** | يحقن بدء الجلسة خريطة موجزة لا تتجاوز ~1.5 ألف محرف (العنوان، والدرجة، والخطوة التالية). ولا يسحب الوكلاء البطاقات الكاملة — من `Threads.md` أو من الأرشيف — إلا عند الحاجة. | `hafiza map`, `hafiza open "<title>"` |
+| 5 | **الكشف التدريجي (Progressive disclosure)** | يحقن بدء الجلسة خريطة موجزة لا تتجاوز ~1.5 ألف محرف (العنوان، والدرجة، والخطوة التالية). ولا يسحب الوكلاء البطاقات الكاملة — من `Topics.md` أو من الأرشيف — إلا عند الحاجة. | `hafiza map`, `hafiza open "<title>"` |
 | 6 | **تحرير السياق + أداة الذاكرة** | يتتبع خطاف `PostToolUse` الحجم التراكمي لمخرجات الأدوات في الجلسة؛ وعند عتبات 120k و250k و400k محرف يذكّر الوكيل مرة واحدة بتوثيق الحقائق وتفويض عمليات القراءة الثقيلة. ويرفض الأمر `hafiza write` أي إدخال بلا مصدر. | `hafiza write --topic T --text M --source S` |
 | 7 | **عزل السياق للأنظمة متعددة الوكلاء** | يبني حزمة مهمة موجزة (≤1.5 ألف محرف) تقتصر على الحقائق الحالية الموثَّقة ذات الصلة والخطوات التالية النشطة، بدلاً من تمرير سجل الجلسة الكامل إلى الوكيل الفرعي. | `hafiza handoff <agent> "<task>"` |
 | 8 | **الذاكرة المعلمية (Parametric memory)** (Titans، TTT، LoRA) | **لا** تُدرَّب عمداً داخل أوزان النموذج (تفادياً للنسيان الكارثي واستحالة التراجع). بدلاً من ذلك، تُصدَّر الحقائق النشطة الموثَّقة والخالية من الأسرار بصيغة محادثات JSONL للتجارب المستقبلية. | `hafiza export-weights [path]` |
@@ -105,17 +107,17 @@ flowchart TB
 git clone https://github.com/gok8lp/layered-agent-memory.git
 cd layered-agent-memory
 ./install.sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza map
+HAFIZA_VAULT=$PWD/demo hafiza map
 ```
 
 استكشف مزيداً من أوامر القراءة فقط على المخزن التجريبي:
 
 ```sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza ram
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza score
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza open "NotePulse"
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza sleep --dry-run
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza handoff worker "review backup"
+HAFIZA_VAULT=$PWD/demo hafiza ram
+HAFIZA_VAULT=$PWD/demo hafiza score
+HAFIZA_VAULT=$PWD/demo hafiza open "NotePulse"
+HAFIZA_VAULT=$PWD/demo hafiza sleep --dry-run
+HAFIZA_VAULT=$PWD/demo hafiza handoff worker "review backup"
 ```
 
 ---
@@ -149,10 +151,10 @@ cd layered-agent-memory
 | `hafiza write` | `hafiza yaz` | `--topic K --text M --source S [--verified] [--author A] [--date D] [--coexist]` | إلحاق حقيقة موثَّقة بالمصدر في المخزن الزمني (يرفض المدخلات غير الموثَّقة) |
 | `hafiza facts` | `hafiza zaman` | `now [topic] [--date D]`, `history <topic>`, `search <query>`, `add`, `import [paths]` | الاستعلام عن الحقائق ثنائية الزمن أو فحصها أو استيرادها |
 | `hafiza sources` | `hafiza kaynak` | `audit [paths...]` | العثور على عناصر القوائم التي ينقصها التاريخ أو المصدر |
-| `hafiza score` | `hafiza puan` | `[--budget N]` | ترتيب بطاقات `Threads.md` بحسب درجة منحنى النسيان |
+| `hafiza score` | `hafiza puan` | `[--budget N]` | ترتيب بطاقات `Topics.md` بحسب درجة منحنى النسيان |
 | `hafiza map` | `hafiza acilis` | `[--hook claude\|duz] [--budget N]` | طباعة خريطة الكشف التدريجي مع تنبيهات ذاكرة العمل والدروس |
-| `hafiza open` | `hafiza ac` | `<title fragment>` | جلب النص الكامل للبطاقة من `Threads.md` أو من الأرشيف |
-| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | دمج `Threads.md`، وأرشفة العناصر المتجاوَزة، وكتابة تقرير التعارضات |
+| `hafiza open` | `hafiza ac` | `<title fragment>` | جلب النص الكامل للبطاقة من `Topics.md` أو من الأرشيف |
+| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | دمج `Topics.md`، وأرشفة العناصر المتجاوَزة، وكتابة تقرير التعارضات |
 | `hafiza handoff` | `hafiza pano` | `<agent> "<task>" [--save] [--budget N]` | توليد حزمة سياق معزولة (≤1.5 ألف محرف) لوكيل آخر |
 | `hafiza export-weights` | `hafiza agirlik-veri` | `[target]` | تصدير الحقائق النشطة الموثَّقة والخالية من الأسرار بصيغة محادثات JSONL (دون تدريب) |
 | `hafiza observe` | `hafiza gozlem` | `scan`, `report [--days N] [--write]` | فهرسة سجلات Claude/Codex/Antigravity في SQLite وطباعة تقرير الاستخدام |

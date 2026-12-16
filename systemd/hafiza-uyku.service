@@ -1,5 +1,5 @@
 [Unit]
-Description=Hafıza gece uykusu (Threads sıkıştırma ve arşivleme)
+Description=Hafıza gece uykusu (Topics.md sıkıştırma ve arşivleme)
 After=default.target
 
 [Service]

@@ -34,7 +34,9 @@
 2. **上下文窗口爆满。** 工具输出和冗长的交接文件不断吞噬 token 预算，最终导致模型偏离真正的任务。
 3. **笔记腐化。** Markdown 知识库里会越积越多已被取代的步骤、相互矛盾的事实以及缺乏出处的断言，人和智能体都无从信任。
 
-`layered-agent-memory` 将两个精简的 Markdown 交接文件——`Threads.md`（在 `## Active Threads` 下以 `### Title` 卡片记录活跃议题）和 `Last-Session.md`（以 `## YYYY-MM-DD HH:MM · label · id` 记录会话卡片）——视作容量受控的工作记忆（“RAM”），同时在磁盘上完成历史归档、双时态事实追踪、相关性评分以及子智能体上下文隔离。
+`layered-agent-memory` 将两个精简的 Markdown 交接文件——`Topics.md`（在 `## Active Topics` 下以 `### Title` 卡片记录活跃议题）和 `Sessions.md`（以 `## YYYY-MM-DD HH:MM · label · id` 记录会话卡片）——视作容量受控的工作记忆（“RAM”），同时在磁盘上完成历史归档、双时态事实追踪、相关性评分以及子智能体上下文隔离。
+
+> 使用 `Companion` 文件夹及 `Threads.md` / `Last-Session.md` 的旧 vault 无需改动即可继续使用；旧名称会被自动识别并保留。
 
 ---
 
@@ -49,13 +51,13 @@ flowchart TB
     end
 
     subgraph RAM["Working Memory (Context RAM)"]
-        TH["Threads.md (active ### cards)"]
-        LS["Last-Session.md (recent session cards)"]
+        TH["Topics.md (active topic cards)"]
+        LS["Sessions.md (recent session cards)"]
     end
 
     subgraph Disk["Vault Storage (Disk)"]
-        LSA["Monthly Archives (Last-Session-YYYY-MM.md)"]
-        THA["Sleep Archive (Threads-uyku.md)"]
+        LSA["Monthly Archives (Sessions-YYYY-MM.md)"]
+        THA["Sleep Archive (Topics-uyku.md)"]
         TG["Temporal Facts (zaman-grafigi.jsonl, valid-from/valid-to)"]
     end
 
@@ -86,11 +88,11 @@ flowchart TB
 
 | # | 理念 / 文献术语 | 实现方式 | 命令 |
 |---|---|---|---|
-| 1 | **分层记忆 / 虚拟上下文**（MemGPT、Letta） | 上下文 = RAM，知识库 = 磁盘。实时衡量交接文件压力；超过 85% 时，`SessionStart` 钩子会提醒智能体执行清理。最旧的 `Last-Session.md` 卡片会原样换出至按月归档文件。实测占用率从 95% 降至 76%。 | `hafiza ram [--drain]` |
-| 2 | **睡眠期计算 / 记忆巩固** | 04:10 定时任务会归档已过时的步骤，并调用任意 CLI LLM（`HAFIZA_MODEL_KOMUT`）精简过长卡片。护栏机制仅在改写结果更短且完整保留所有日期、`[[link]]`、URL、`` `code` `` 片段和**粗体字段标签**时才接受改写，否则保留原文。置顶卡片永不改写；原文归档至 `Arşiv/Threads-uyku.md`。 | `hafiza sleep [--dry-run] [--model]` |
-| 3 | **时序知识图谱**（Zep / Graphiti，双时态） | 采用仅追加的 JSONL 存储带 `valid-from` 和 `valid-to` 的事实。新事实会使被取代的旧事实失效而非直接删除。支持按时间点查询（`--date 2026-11-01`）、查看完整历史、检索以及从 `Threads.md` 导入带日期的条目。 | `hafiza facts now\|history\|search\|add\|import` |
+| 1 | **分层记忆 / 虚拟上下文**（MemGPT、Letta） | 上下文 = RAM，知识库 = 磁盘。实时衡量交接文件压力；超过 85% 时，`SessionStart` 钩子会提醒智能体执行清理。最旧的 `Sessions.md` 卡片会原样换出至按月归档文件。实测占用率从 95% 降至 76%。 | `hafiza ram [--drain]` |
+| 2 | **睡眠期计算 / 记忆巩固** | 04:10 定时任务会归档已过时的步骤，并调用任意 CLI LLM（`HAFIZA_MODEL_KOMUT`）精简过长卡片。护栏机制仅在改写结果更短且完整保留所有日期、`[[link]]`、URL、`` `code` `` 片段和**粗体字段标签**时才接受改写，否则保留原文。置顶卡片永不改写；原文归档至 `Arşiv/Topics-uyku.md`。 | `hafiza sleep [--dry-run] [--model]` |
+| 3 | **时序知识图谱**（Zep / Graphiti，双时态） | 采用仅追加的 JSONL 存储带 `valid-from` 和 `valid-to` 的事实。新事实会使被取代的旧事实失效而非直接删除。支持按时间点查询（`--date 2026-11-01`）、查看完整历史、检索以及从 `Topics.md` 导入带日期的条目。 | `hafiza facts now\|history\|search\|add\|import` |
 | 4 | **遗忘曲线 / 评分记忆**（艾宾浩斯；Generative Agents） | 按公式 `0.45 · recency`（14 天半衰期）+ `0.25 · usage` + `0.20 · open work` + `0.10 · pinned` 为每张卡片打分。贪心算法将高价值卡片装入开场预算，未入选卡片依然可被检索。 | `hafiza score [--budget N]` |
-| 5 | **渐进式披露** | 会话启动时仅注入约 1.5k 字符的摘要地图（标题、评分、下一步）。智能体仅在需要时从 `Threads.md` 或归档中按需拉取完整卡片。 | `hafiza map`, `hafiza open "<title>"` |
+| 5 | **渐进式披露** | 会话启动时仅注入约 1.5k 字符的摘要地图（标题、评分、下一步）。智能体仅在需要时从 `Topics.md` 或归档中按需拉取完整卡片。 | `hafiza map`, `hafiza open "<title>"` |
 | 6 | **上下文编辑 + 记忆工具** | `PostToolUse` 钩子统计单次会话的累计工具输出量；分别在 120k、250k 和 400k 字符时触发一次提醒，提示智能体将事实持久化并将重度读取委派出去。`hafiza write` 拒绝没有出处的写入。 | `hafiza write --topic T --text M --source S` |
 | 7 | **多智能体上下文隔离** | 生成一份 ≤1.5k 字符的任务数据包，仅包含与当前任务相关的有效带出处事实和活跃下一步，而非将完整会话历史转发给子智能体。 | `hafiza handoff <agent> "<task>"` |
 | 8 | **参数化记忆**（Titans、TTT、LoRA） | 有意**不**将记忆训练进模型权重（避免灾难性遗忘与不可逆问题）。取而代之，将已验证且不含密钥的活跃事实导出为对话格式 JSONL，供后续实验使用。 | `hafiza export-weights [path]` |
@@ -118,17 +120,17 @@ flowchart TB
 git clone https://github.com/gok8lp/layered-agent-memory.git
 cd layered-agent-memory
 ./install.sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza map
+HAFIZA_VAULT=$PWD/demo hafiza map
 ```
 
 继续在示例知识库上尝试更多只读命令：
 
 ```sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza ram
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza score
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza open "NotePulse"
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza sleep --dry-run
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza handoff worker "review backup"
+HAFIZA_VAULT=$PWD/demo hafiza ram
+HAFIZA_VAULT=$PWD/demo hafiza score
+HAFIZA_VAULT=$PWD/demo hafiza open "NotePulse"
+HAFIZA_VAULT=$PWD/demo hafiza sleep --dry-run
+HAFIZA_VAULT=$PWD/demo hafiza handoff worker "review backup"
 ```
 
 ---
@@ -162,10 +164,10 @@ cd layered-agent-memory
 | `hafiza write` | `hafiza yaz` | `--topic K --text M --source S [--verified] [--author A] [--date D] [--coexist]` | 向时序存储追加带出处的事实（拒绝无出处输入） |
 | `hafiza facts` | `hafiza zaman` | `now [topic] [--date D]`, `history <topic>`, `search <query>`, `add`, `import [paths]` | 查询、检视或导入双时态事实 |
 | `hafiza sources` | `hafiza kaynak` | `audit [paths...]` | 查找缺失日期或出处的列表项 |
-| `hafiza score` | `hafiza puan` | `[--budget N]` | 按遗忘曲线评分为 `Threads.md` 卡片排序 |
+| `hafiza score` | `hafiza puan` | `[--budget N]` | 按遗忘曲线评分为 `Topics.md` 卡片排序 |
 | `hafiza map` | `hafiza acilis` | `[--hook claude\|duz] [--budget N]` | 输出渐进式披露地图及 RAM 与经验教训提醒 |
-| `hafiza open` | `hafiza ac` | `<title fragment>` | 从 `Threads.md` 或归档中调取完整卡片内容 |
-| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | 巩固整理 `Threads.md`，归档已过时条目并生成冲突报告 |
+| `hafiza open` | `hafiza ac` | `<title fragment>` | 从 `Topics.md` 或归档中调取完整卡片内容 |
+| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | 巩固整理 `Topics.md`，归档已过时条目并生成冲突报告 |
 | `hafiza handoff` | `hafiza pano` | `<agent> "<task>" [--save] [--budget N]` | 为其他智能体生成 ≤1.5k 字符的隔离上下文数据包 |
 | `hafiza export-weights` | `hafiza agirlik-veri` | `[target]` | 将已验证且不含密钥的活跃事实导出为对话 JSONL（不执行训练） |
 | `hafiza observe` | `hafiza gozlem` | `scan`, `report [--days N] [--write]` | 将 Claude/Codex/Antigravity 日志索引至 SQLite 并输出用量报告 |

@@ -34,7 +34,9 @@ Kodlama ajanlarını haftalarca gerçek projede kullanınca üç sorun hep tekra
 2. **Bağlam dolar.** Araç çıktıları ve uzun devir dosyaları token bütçesini yer; model asıl işi kaybeder.
 3. **Notlar çürür.** Not klasöründe eskimiş adımlar, çelişen bilgiler ve kaynaksız iddialar birikir; ne insan ne ajan bunlara güvenebilir.
 
-`layered-agent-memory` iki küçük devir dosyasını, `Threads.md` (`## Active Threads` altında `### Başlık` kartları olarak açık konular) ve `Last-Session.md` (`## YYYY-AA-GG SS:DD · etiket · kimlik` oturum kartları), sınırlı bir çalışma belleği yani "RAM" gibi yönetir. Geçmişi arşive taşır, olguları geçerlilik tarihleriyle tutar, önem puanı verir ve alt ajanların bağlamını diske yalıtır.
+`layered-agent-memory` iki küçük devir dosyasını, `Topics.md` (`## Active Topics` altında `### Başlık` kartları olarak açık konular) ve `Sessions.md` (`## YYYY-AA-GG SS:DD · etiket · kimlik` oturum kartları), sınırlı bir çalışma belleği yani "RAM" gibi yönetir. Geçmişi arşive taşır, olguları geçerlilik tarihleriyle tutar, önem puanı verir ve alt ajanların bağlamını diske yalıtır.
+
+> `Companion` klasörü ve `Threads.md` / `Last-Session.md` kullanan eski vault'lar değişiklik gerekmeden çalışır; eski adlar algılanır ve korunur.
 
 ---
 
@@ -49,13 +51,13 @@ flowchart TB
     end
 
     subgraph RAM["Working Memory (Context RAM)"]
-        TH["Threads.md (active ### cards)"]
-        LS["Last-Session.md (recent session cards)"]
+        TH["Topics.md (active topic cards)"]
+        LS["Sessions.md (recent session cards)"]
     end
 
     subgraph Disk["Vault Storage (Disk)"]
-        LSA["Monthly Archives (Last-Session-YYYY-MM.md)"]
-        THA["Sleep Archive (Threads-uyku.md)"]
+        LSA["Monthly Archives (Sessions-YYYY-MM.md)"]
+        THA["Sleep Archive (Topics-uyku.md)"]
         TG["Temporal Facts (zaman-grafigi.jsonl, valid-from/valid-to)"]
     end
 
@@ -86,9 +88,9 @@ Modül modül döküm: [docs/ARCHITECTURE.md](../ARCHITECTURE.md).
 
 | # | Fikir / literatürdeki adı | Ne yapıyor | Komut |
 |---|---|---|---|
-| 1 | **Katmanlı hafıza / sanal bağlam** (MemGPT, Letta) | Bağlam = RAM, not klasörü = disk. Devir dosyalarının doluluğunu ölçer; %85 üstünde açılış hook'u ajana "boşalt" der. En eski `Last-Session.md` kartları aynen aylık arşive sayfalanır. Ölçülen etki: %95 → %76. | `hafiza ram [--drain]` |
-| 2 | **Uyku zamanı hesaplama / hafıza pekiştirme** | 04:10 zamanlayıcısı eskimiş adımları arşive taşır, uzun kartları istediğin bir LLM ile kısaltır (`HAFIZA_MODEL_KOMUT`). Koruma: yeni metin ancak daha kısaysa ve her tarihi, `[[bağlantı]]`yı, URL'yi, `` `kod` `` parçasını ve **kalın etiketi** koruyorsa kabul edilir; yoksa orijinal kalır. Sabit kartlara dokunulmaz; orijinaller `Arşiv/Threads-uyku.md`'ye gider. | `hafiza sleep [--dry-run] [--model]` |
-| 3 | **Zamansal bilgi grafiği** (Zep / Graphiti, iki zamanlı) | `valid-from` / `valid-to` taşıyan, yalnız eklenen JSONL olgu kaydı. Yeni olgu eskisini silmez, geçersiz kılar. "Şu tarihte ne doğruydu?" sorgusu (`--date 2026-11-01`), tam geçmiş, arama ve `Threads.md`'den tarihli maddeleri içe aktarma. | `hafiza facts now\|history\|search\|add\|import` |
+| 1 | **Katmanlı hafıza / sanal bağlam** (MemGPT, Letta) | Bağlam = RAM, not klasörü = disk. Devir dosyalarının doluluğunu ölçer; %85 üstünde açılış hook'u ajana "boşalt" der. En eski `Sessions.md` kartları aynen aylık arşive sayfalanır. Ölçülen etki: %95 → %76. | `hafiza ram [--drain]` |
+| 2 | **Uyku zamanı hesaplama / hafıza pekiştirme** | 04:10 zamanlayıcısı eskimiş adımları arşive taşır, uzun kartları istediğin bir LLM ile kısaltır (`HAFIZA_MODEL_KOMUT`). Koruma: yeni metin ancak daha kısaysa ve her tarihi, `[[bağlantı]]`yı, URL'yi, `` `kod` `` parçasını ve **kalın etiketi** koruyorsa kabul edilir; yoksa orijinal kalır. Sabit kartlara dokunulmaz; orijinaller `Arşiv/Topics-uyku.md`'ye gider. | `hafiza sleep [--dry-run] [--model]` |
+| 3 | **Zamansal bilgi grafiği** (Zep / Graphiti, iki zamanlı) | `valid-from` / `valid-to` taşıyan, yalnız eklenen JSONL olgu kaydı. Yeni olgu eskisini silmez, geçersiz kılar. "Şu tarihte ne doğruydu?" sorgusu (`--date 2026-11-01`), tam geçmiş, arama ve `Topics.md`'den tarihli maddeleri içe aktarma. | `hafiza facts now\|history\|search\|add\|import` |
 | 4 | **Unutma eğrisi / puanlı hafıza** (Ebbinghaus; Generative Agents) | Kart puanı = `0,45 · yenilik` (14 gün yarı ömür) + `0,25 · kullanım` + `0,20 · açık iş` + `0,10 · sabit`. Açılış bütçesine en değerli kartlar seçilir; düşen kart aramada bulunmaya devam eder. | `hafiza score [--budget N]` |
 | 5 | **Kademeli açığa çıkarma** | Açılışa yalnız ~1,5k karakterlik bir harita girer (başlık, puan, sıradaki adım). Ayrıntı gerekince çekilir. | `hafiza map`, `hafiza open "<başlık>"` |
 | 6 | **Bağlam düzenleme + hafıza aracı** | `PostToolUse` hook'u oturumdaki araç çıktısını sayar; 120k, 250k, 400k karakterde ajana bir kez "kalıcı bilgiyi yaz, ağır okumayı alt ajana ver" der. `hafiza write` kaynaksız kaydı reddeder. | `hafiza write --topic K --text M --source S` |
@@ -118,17 +120,17 @@ Gerçek notlarına dokunmadan, depodaki hayali vault ile ([demo/README.md](../..
 git clone https://github.com/gok8lp/layered-agent-memory.git
 cd layered-agent-memory
 ./install.sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza map
+HAFIZA_VAULT=$PWD/demo hafiza map
 ```
 
 Demo üzerinde başka salt okunur komutlar:
 
 ```sh
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza ram
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza score
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza open "NotePulse"
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza sleep --dry-run
-HAFIZA_VAULT=$PWD/demo HAFIZA_COMPANION=Companion hafiza handoff worker "review backup"
+HAFIZA_VAULT=$PWD/demo hafiza ram
+HAFIZA_VAULT=$PWD/demo hafiza score
+HAFIZA_VAULT=$PWD/demo hafiza open "NotePulse"
+HAFIZA_VAULT=$PWD/demo hafiza sleep --dry-run
+HAFIZA_VAULT=$PWD/demo hafiza handoff worker "review backup"
 ```
 
 ---
@@ -162,10 +164,10 @@ Her komut, alt komut ve bayrak hem İngilizce hem Türkçe çalışır.
 | `hafiza write` | `hafiza yaz` | `--topic K --text M --source S [--verified] [--author A] [--date D] [--coexist]` | Kaynaklı olgu ekler (kaynaksızı reddeder) |
 | `hafiza facts` | `hafiza zaman` | `now [topic] [--date D]`, `history <topic>`, `search <query>`, `add`, `import [paths]` | Zamansal olguları sorgular, geçmişini gösterir, içe aktarır |
 | `hafiza sources` | `hafiza kaynak` | `audit [paths...]` | Tarihi ya da kaynağı eksik satırları bulur |
-| `hafiza score` | `hafiza puan` | `[--budget N]` | `Threads.md` kartlarını unutma eğrisi puanıyla sıralar |
+| `hafiza score` | `hafiza puan` | `[--budget N]` | `Topics.md` kartlarını unutma eğrisi puanıyla sıralar |
 | `hafiza map` | `hafiza acilis` | `[--hook claude\|duz] [--budget N]` | Kademeli açılış haritası, RAM ve ders uyarılarıyla |
-| `hafiza open` | `hafiza ac` | `<title fragment>` | Bir kartın tam metnini `Threads.md`'den ya da arşivden getirir |
-| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | `Threads.md`'yi yoğunlaştırır, eskiyeni arşive taşır, çelişki raporu yazar |
+| `hafiza open` | `hafiza ac` | `<title fragment>` | Bir kartın tam metnini `Topics.md`'den ya da arşivden getirir |
+| `hafiza sleep` | `hafiza uyku` | `[--dry-run] [--model]` | `Topics.md`'yi yoğunlaştırır, eskiyeni arşive taşır, çelişki raporu yazar |
 | `hafiza handoff` | `hafiza pano` | `<agent> "<task>" [--save] [--budget N]` | Başka ajana ≤1,5k karakterlik yalıtılmış görev paketi üretir |
 | `hafiza export-weights` | `hafiza agirlik-veri` | `[target]` | Doğrulanmış, sırsız olguları sohbet JSONL'i olarak dışa aktarır (eğitim yok) |
 | `hafiza observe` | `hafiza gozlem` | `scan`, `report [--days N] [--write]` | Claude/Codex/Antigravity loglarını SQLite'a işler, kullanım raporu verir |
