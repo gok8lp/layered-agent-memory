@@ -229,10 +229,10 @@ def _satir_ayristir(kart_baslik: str, satir: str, kaynak: str) -> list[tuple[str
     return adaylar
 
 
-def ice_aktar_threads(yollar: Iterable[Path | str] | None = None) -> int:
-    """Threads ve arşiv dosyalarındaki tarihli madde satırlarını zamansal grafiğe aktarır."""
+def ice_aktar_konular(yollar: Iterable[Path | str] | None = None) -> int:
+    """Konu dosyası ve arşivlerindeki tarihli madde satırlarını zamansal grafiğe aktarır."""
     if yollar is None:
-        hedefler = [ortak.THREADS, *sorted(ortak.ARSIV.glob("Threads-*.md"))]
+        hedefler = [ortak.TOPICS, *ortak.konu_arsivleri()]
     else:
         hedefler = [Path(y) for y in yollar]
     adaylar: list[tuple[str, int, str, str, str, bool, str | None]] = []
@@ -330,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
             for o in ara(" ".join(args.sorgu)):
                 print(alinti(o))
         elif args.komut == "ice-aktar":
-            sayi = ice_aktar_threads(args.yollar or None)
+            sayi = ice_aktar_konular(args.yollar or None)
             print(f"{sayi} yeni olgu eklendi.")
     except ValueError as hata:
         print(f"Hata: {hata}", file=sys.stderr)

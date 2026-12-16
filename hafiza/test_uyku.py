@@ -50,7 +50,7 @@ class TestUyku(unittest.TestCase):
         self._home_patch = mock.patch.object(Path, "home", return_value=self.fake_home)
         self._home_patch.start()
         self._modulleri_yukle()
-        ortak.COMPANION.mkdir(parents=True, exist_ok=True)
+        ortak.MEMORY.mkdir(parents=True, exist_ok=True)
         ortak.ARSIV.mkdir(parents=True, exist_ok=True)
 
     def tearDown(self) -> None:
@@ -64,15 +64,15 @@ class TestUyku(unittest.TestCase):
             importlib.reload(modul)
 
     def _threads_yaz(self, icerik: str) -> None:
-        ortak.THREADS.write_text(icerik, encoding="utf-8")
+        ortak.TOPICS.write_text(icerik, encoding="utf-8")
 
     def _sinir_ayarla(self, threads_siniri: int) -> None:
-        self.sinir_dosyasi.write_text(json.dumps({"Threads.md": threads_siniri}), encoding="utf-8")
+        self.sinir_dosyasi.write_text(json.dumps({"Topics.md": threads_siniri}), encoding="utf-8")
 
     def test_eski_adim_ve_onceki_arsive_gider(self) -> None:
-        """(Eski adım: ...) ve Önceki: ... Threads'ten çıkar ve Threads-uyku.md'ye yazılır."""
+        """(Eski adım: ...) ve Önceki: ... Topics'ten çıkar ve Topics-uyku.md'ye yazılır."""
         self._threads_yaz(
-            "# Threads\n\n## Active Threads\n"
+            "# Topics\n\n## Active Topics\n"
             "### Ağ Bakımı\n"
             "- **Sonraki adım:** 2026-12-10 portu kapat. (Eski adım: 2026-11-05 duvarı incele)\n"
             "- **Durum (2026-12-10):** Aktif. Önceki: 2026-10-01 eski kurulum.\n"
@@ -81,21 +81,21 @@ class TestUyku(unittest.TestCase):
         self.assertEqual(sonuc["tasinan_satir"], 2)
         self.assertLess(sonuc["sonra"], sonuc["once"])
 
-        guncel = ortak.THREADS.read_text(encoding="utf-8")
+        guncel = ortak.TOPICS.read_text(encoding="utf-8")
         self.assertNotIn("Eski adım:", guncel)
         self.assertNotIn("Önceki:", guncel)
         self.assertIn("2026-12-10 portu kapat.", guncel)
 
-        arsiv = (ortak.ARSIV / "Threads-uyku.md").read_text(encoding="utf-8")
+        arsiv = (ortak.ARSIV / "Topics-uyku.md").read_text(encoding="utf-8")
         self.assertIn("(Eski adım: 2026-11-05 duvarı incele)", arsiv)
         self.assertIn("Önceki: 2026-10-01 eski kurulum.", arsiv)
         self.assertTrue((self.vault / "knowledge" / "uyku-raporu.md").is_file())
-        self.assertTrue(list((self.durum / "yedek").glob("Threads-*.md")))
+        self.assertTrue(list((self.durum / "yedek").glob("Topics-*.md")))
 
     def test_tekrar_eden_durumda_en_yeni_kalir(self) -> None:
-        """Aynı kalın alan etiketinde yalnız en yeni tarihli satır Threads'te kalır."""
+        """Aynı kalın alan etiketinde yalnız en yeni tarihli satır Topics'te kalır."""
         self._threads_yaz(
-            "# Threads\n\n## Active Threads\n"
+            "# Topics\n\n## Active Topics\n"
             "### Sunucu\n"
             "- **Durum (2026-10-01):** Eski durum.\n"
             "- **Durum (2026-12-09):** Güncel durum.\n"
@@ -104,12 +104,12 @@ class TestUyku(unittest.TestCase):
         sonuc = uyku.calistir(kuru=False, model=None)
         self.assertEqual(sonuc["tasinan_satir"], 2)
 
-        guncel = ortak.THREADS.read_text(encoding="utf-8")
+        guncel = ortak.TOPICS.read_text(encoding="utf-8")
         self.assertIn("2026-12-09", guncel)
         self.assertNotIn("Eski durum.", guncel)
         self.assertNotIn("Orta durum.", guncel)
 
-        arsiv = (ortak.ARSIV / "Threads-uyku.md").read_text(encoding="utf-8")
+        arsiv = (ortak.ARSIV / "Topics-uyku.md").read_text(encoding="utf-8")
         self.assertIn("Eski durum.", arsiv)
         self.assertIn("Orta durum.", arsiv)
 
@@ -117,7 +117,7 @@ class TestUyku(unittest.TestCase):
         """Bütçe aşımında düşük puanlı (<0.35) ve sabit olmayan kart arşive uyur."""
         self._sinir_ayarla(220)
         self._threads_yaz(
-            "# Threads\n\n## Active Threads\n"
+            "# Topics\n\n## Active Topics\n"
             "### Planlama: 2 günlük plan\n"
             "- 2025-01-01 sabit içerik burada kalmalı.\n"
             "### Güncel Proje\n"
@@ -129,27 +129,27 @@ class TestUyku(unittest.TestCase):
             sonuc = uyku.calistir(kuru=False, model=None, butce_orani=0.9)
         self.assertEqual(sonuc["uyuyan_kart"], 1)
 
-        guncel = ortak.THREADS.read_text(encoding="utf-8")
+        guncel = ortak.TOPICS.read_text(encoding="utf-8")
         self.assertIn("Planlama: 2 günlük plan", guncel)
         self.assertIn("Güncel Proje", guncel)
         self.assertNotIn("Çok Eski Konu", guncel)
 
-        arsiv = (ortak.ARSIV / "Threads-uyku.md").read_text(encoding="utf-8")
+        arsiv = (ortak.ARSIV / "Topics-uyku.md").read_text(encoding="utf-8")
         self.assertIn("uyudu (puan", arsiv)
         self.assertIn("Çok Eski Konu", arsiv)
 
     def test_kuru_modda_dosya_degismez(self) -> None:
         """kuru=True hiçbir vault veya durum dosyası oluşturmaz/değiştirmez."""
         ham = (
-            "# Threads\n\n## Active Threads\n"
+            "# Topics\n\n## Active Topics\n"
             "### Deneme\n"
             "- **Sonraki adım:** 2026-12-10 bitir. (Eski adım: 2026-11-01 başla)\n"
         )
         self._threads_yaz(ham)
         sonuc = uyku.calistir(kuru=True, model=None)
         self.assertEqual(sonuc["tasinan_satir"], 1)
-        self.assertEqual(ortak.THREADS.read_text(encoding="utf-8"), ham)
-        self.assertFalse((ortak.ARSIV / "Threads-uyku.md").exists())
+        self.assertEqual(ortak.TOPICS.read_text(encoding="utf-8"), ham)
+        self.assertFalse((ortak.ARSIV / "Topics-uyku.md").exists())
         self.assertFalse((self.vault / "knowledge" / "uyku-raporu.md").exists())
         self.assertFalse((self.vault / "knowledge" / "zaman-grafigi.jsonl").exists())
         self.assertFalse((self.durum / "yedek").exists())
@@ -161,25 +161,25 @@ class TestUyku(unittest.TestCase):
         self.assertIn("[kuru]", cikti.getvalue())
 
     def test_arada_dosya_degisirse_yazilmaz(self) -> None:
-        """Threads.md okunduktan sonra değişirse atomik_yaz durur ve arşiv yazılmaz."""
+        """Topics.md okunduktan sonra değişirse atomik_yaz durur ve arşiv yazılmaz."""
         self._threads_yaz(
-            "# Threads\n\n## Active Threads\n"
+            "# Topics\n\n## Active Topics\n"
             "### Konu\n"
             "- **Durum (2026-12-01):** İlk. (Eski adım: 2026-11-01 eski)\n"
         )
-        eski_ice_aktar = zaman.ice_aktar_threads
+        eski_ice_aktar = zaman.ice_aktar_konular
 
         def degistir_ve_aktar() -> int:
             res = eski_ice_aktar()
-            self._threads_yaz("# Threads\n\n## Active Threads\n### Dış Müdahale\n- 2026-12-11 yeni\n")
+            self._threads_yaz("# Topics\n\n## Active Topics\n### Dış Müdahale\n- 2026-12-11 yeni\n")
             return res
 
-        with mock.patch.object(zaman, "ice_aktar_threads", side_effect=degistir_ve_aktar):
+        with mock.patch.object(zaman, "ice_aktar_konular", side_effect=degistir_ve_aktar):
             with self.assertRaises(RuntimeError):
                 uyku.calistir(kuru=False, model=None)
 
-        self.assertIn("Dış Müdahale", ortak.THREADS.read_text(encoding="utf-8"))
-        self.assertFalse((ortak.ARSIV / "Threads-uyku.md").exists())
+        self.assertIn("Dış Müdahale", ortak.TOPICS.read_text(encoding="utf-8"))
+        self.assertFalse((ortak.ARSIV / "Topics-uyku.md").exists())
 
     def test_model_korumasi_tarih_dusuren_reddedilir(self) -> None:
         """Model çıktısı tarih düşürürse reddedilir; tüm korumaları sağlayan kısaltma kabul edilir."""
@@ -188,7 +188,7 @@ class TestUyku(unittest.TestCase):
             "https://ornek.example/api adresi ile `servis_kontrol` betiği çalışıyor. "
             + ("ek detay " * 140)
         )
-        ham = f"# Threads\n\n## Active Threads\n### Büyük Kart\n{uzun_metin}\n"
+        ham = f"# Topics\n\n## Active Topics\n### Büyük Kart\n{uzun_metin}\n"
         self._threads_yaz(ham)
 
         tarihsiz_cikti = (
@@ -203,7 +203,7 @@ class TestUyku(unittest.TestCase):
 
         self.assertEqual(sonuc_ret["model_ret"], 1)
         self.assertEqual(sonuc_ret["model_kabul"], 0)
-        self.assertIn("ek detay", ortak.THREADS.read_text(encoding="utf-8"))
+        self.assertIn("ek detay", ortak.TOPICS.read_text(encoding="utf-8"))
 
         gecerli_cikti = (
             "- **Durum (2026-12-05):** [[bilgi/sunucu]] https://ornek.example/api `servis_kontrol` özet."
@@ -217,13 +217,13 @@ class TestUyku(unittest.TestCase):
 
         self.assertEqual(sonuc_kabul["model_kabul"], 1)
         self.assertEqual(sonuc_kabul["model_ret"], 0)
-        self.assertNotIn("ek detay", ortak.THREADS.read_text(encoding="utf-8"))
-        self.assertIn("uyku-model", (ortak.ARSIV / "Threads-uyku.md").read_text(encoding="utf-8"))
+        self.assertNotIn("ek detay", ortak.TOPICS.read_text(encoding="utf-8"))
+        self.assertIn("uyku-model", (ortak.ARSIV / "Topics-uyku.md").read_text(encoding="utf-8"))
 
     def test_model_komut_yoksa_atlanir(self) -> None:
         """HAFIZA_MODEL_KOMUT env yoksa --model verilse bile model adımı atlanır."""
         uzun_metin = "- **Durum (2026-12-05):** " + ("ek detay " * 200)
-        self._threads_yaz(f"# Threads\n\n## Active Threads\n### Uzun Kart\n{uzun_metin}\n")
+        self._threads_yaz(f"# Topics\n\n## Active Topics\n### Uzun Kart\n{uzun_metin}\n")
         with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(
             subprocess, "run", side_effect=AssertionError("model çağrılmamalıydı")
         ):
@@ -235,7 +235,7 @@ class TestUyku(unittest.TestCase):
         """Aynı konuda birden fazla aktif olgu varsa celiski sayısı ve rapor bunu listeler."""
         zaman.ekle("Proje A", "İlk aktif iddia", "a.md", "claude", "iddia", "2026-12-01")
         zaman.ekle("Proje A", "İkinci aktif iddia", "b.md", "codex", "iddia", "2026-12-02", ust_uste=True)
-        self._threads_yaz("# Threads\n\n## Active Threads\n### Test\n- 2026-12-11 not\n")
+        self._threads_yaz("# Topics\n\n## Active Topics\n### Test\n- 2026-12-11 not\n")
 
         sonuc = uyku.calistir(kuru=False, model=None)
         self.assertEqual(sonuc["celiski"], 1)

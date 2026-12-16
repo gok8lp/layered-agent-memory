@@ -267,7 +267,7 @@ def kabul(aday_id: str, kural: str, hedef: str = "dersler") -> Path:
         dosya = ortak.VAULT / "knowledge" / "dersler.md"
         varsayilan_baslik = "# Dersler\n"
     elif hedef == "kurallar":
-        dosya = ortak.COMPANION / "Kurallar.md"
+        dosya = ortak.MEMORY / "Kurallar.md"
         varsayilan_baslik = "# Kurallar\n"
     else:
         raise ValueError("hedef yalnız 'dersler' veya 'kurallar' olabilir.")

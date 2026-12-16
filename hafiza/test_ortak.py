@@ -17,31 +17,35 @@ import ortak
 
 
 class TestOrtak(unittest.TestCase):
-    """VAULT, COMPANION ve DURUM çözümlemesi testleri."""
+    """VAULT, hafıza klasörü ve DURUM çözümlemesi testleri."""
 
-    def test_companion_kesfi_ve_env(self) -> None:
+    def test_eski_companion_kesfi_ve_env(self) -> None:
+        """Geriye uyumluluk: tek *companion klasörü bulunur; HAFIZA_COMPANION hâlâ geçerli."""
         with tempfile.TemporaryDirectory() as tmp:
             kok = Path(tmp)
             (kok / "01-Companion").mkdir()
 
             with mock.patch.dict(os.environ, {"HAFIZA_VAULT": str(kok)}, clear=False):
                 os.environ.pop("HAFIZA_COMPANION", None)
+                os.environ.pop("HAFIZA_MEMORY_DIR", None)
                 importlib.reload(ortak)
-                self.assertEqual(ortak.COMPANION, kok / "01-Companion")
+                self.assertEqual(ortak.MEMORY, kok / "01-Companion")
 
             (kok / "02-Companion").mkdir()
             with mock.patch.dict(os.environ, {"HAFIZA_VAULT": str(kok)}, clear=False):
                 os.environ.pop("HAFIZA_COMPANION", None)
+                os.environ.pop("HAFIZA_MEMORY_DIR", None)
                 importlib.reload(ortak)
-                self.assertEqual(ortak.COMPANION, kok / "Companion")
+                self.assertEqual(ortak.MEMORY, kok / "memory")
 
             with mock.patch.dict(
                 os.environ,
                 {"HAFIZA_VAULT": str(kok), "HAFIZA_COMPANION": "OzelCompanion"},
                 clear=False,
             ):
+                os.environ.pop("HAFIZA_MEMORY_DIR", None)
                 importlib.reload(ortak)
-                self.assertEqual(ortak.COMPANION, kok / "OzelCompanion")
+                self.assertEqual(ortak.MEMORY, kok / "OzelCompanion")
 
         importlib.reload(ortak)
 
@@ -53,6 +57,7 @@ class TestOrtak(unittest.TestCase):
                 with mock.patch.dict(os.environ, {}, clear=False):
                     os.environ.pop("HAFIZA_VAULT", None)
                     os.environ.pop("HAFIZA_COMPANION", None)
+                    os.environ.pop("HAFIZA_MEMORY_DIR", None)
                     importlib.reload(ortak)
                     self.assertEqual(ortak.VAULT, Path(tmp).resolve())
             finally:

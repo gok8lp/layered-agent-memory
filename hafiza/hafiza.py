@@ -2,13 +2,13 @@
 """hafiza: katmanlı hafıza araçlarının tek giriş noktası.
 
 Kullanım: hafiza <komut> [argümanlar]
-  ram [--bosalt] [--kuru]      Companion (RAM) doluluğu; doluysa ajan kendisi boşaltır
+  ram [--bosalt] [--kuru]      Hafıza klasörü (RAM) doluluğu; doluysa ajan kendisi boşaltır
   yaz --konu K --metin M --kaynak S [--dogrulandi]
                                Kalıcı bilgiyi kaynaklı olarak diske yaz (hafıza aracı)
   zaman simdi|gecmis|ara|ekle|ice-aktar ...
                                Zamansal bilgi grafiği (geçerlilik aralıklı olgular)
   kaynak denetle [yol...]      Tarihsiz / kaynaksız madde satırlarını bul
-  puan [--butce N]             Threads kartlarının önem puanı (unutma eğrisi)
+  puan [--butce N]             Konu kartlarının önem puanı (unutma eğrisi)
   acilis [--hook claude|duz]   Kademeli açılış haritası (başlık + sıradaki adım)
   ac <başlık parçası>          Bir konunun tam metnini getir
   uyku [--kuru] [--model]       Gece yoğunlaştırma (eskiyi arşive, hiçbir şey silinmez)

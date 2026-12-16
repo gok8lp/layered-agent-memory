@@ -39,7 +39,7 @@ class TestAcilis(unittest.TestCase):
         importlib.reload(puan)
         importlib.reload(ram)
         importlib.reload(acilis)
-        ortak.COMPANION.mkdir(parents=True, exist_ok=True)
+        ortak.MEMORY.mkdir(parents=True, exist_ok=True)
         ortak.ARSIV.mkdir(parents=True, exist_ok=True)
 
     def tearDown(self) -> None:
@@ -60,8 +60,8 @@ class TestAcilis(unittest.TestCase):
 
     def test_harita_butce_icinde(self) -> None:
         uzun = "x" * 180
-        ortak.THREADS.write_text(
-            "# Threads\n\n## Active Threads\n"
+        ortak.TOPICS.write_text(
+            "# Topics\n\n## Active Topics\n"
             f"### Kart Bir\n- **Durum (2026-12-11):** Başladı. **Açık:** {uzun}. İkinci cümle.\n"
             "### Kart İki\n- **Sonraki adım:** Testleri çalıştır. Ek bilgi.\n"
             "### Kart Üç\n- **Durum:** Beklemede.\n"
@@ -81,13 +81,13 @@ class TestAcilis(unittest.TestCase):
         self.assertIn("...", tam)
 
     def test_ac_eslesme_ve_arsiv_aramasi(self) -> None:
-        ortak.THREADS.write_text(
-            "# Threads\n\n## Active Threads\n"
+        ortak.TOPICS.write_text(
+            "# Topics\n\n## Active Topics\n"
             "### Proje İzci (WASM)\n- 2026-12-09: yayında\n",
             encoding="utf-8",
         )
-        (ortak.ARSIV / "Threads-uyku.md").write_text(
-            "# Threads-uyku\n\n"
+        (ortak.ARSIV / "Topics-uyku.md").write_text(
+            "# Topics-uyku\n\n"
             "## 2026-12-10 uyku · Eski Konu\n- Arşivlenmiş adım.\n",
             encoding="utf-8",
         )
@@ -96,8 +96,8 @@ class TestAcilis(unittest.TestCase):
         self.assertEqual(acilis.ac("olmayan"), "bulunamadı")
 
     def test_hook_json_gecerli_ve_ram_uyarisi(self) -> None:
-        ortak.THREADS.write_text(
-            "# Threads\n\n## Active Threads\n"
+        ortak.TOPICS.write_text(
+            "# Topics\n\n## Active Topics\n"
             "### Büyük Kart\n- **Sonraki adım:** " + ("a" * 7100) + "\n",
             encoding="utf-8",
         )

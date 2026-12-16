@@ -28,7 +28,7 @@ class TestPuan(unittest.TestCase):
         os.environ["HAFIZA_DURUM"] = str(kok / "durum")
         importlib.reload(ortak)
         importlib.reload(puan)
-        ortak.COMPANION.mkdir(parents=True, exist_ok=True)
+        ortak.MEMORY.mkdir(parents=True, exist_ok=True)
         ortak.ARSIV.mkdir(parents=True, exist_ok=True)
         (ortak.VAULT / "receipts").mkdir(parents=True, exist_ok=True)
 
@@ -86,7 +86,7 @@ class TestPuan(unittest.TestCase):
         self.assertEqual({k.baslik for k, _ in dusen}, {"Bir", "Üç"})
 
     def test_kullanim_say_turkce_casefold_ve_gun_siniri(self) -> None:
-        ortak.LAST_SESSION.write_text("İzci modülü ve izci testi.", encoding="utf-8")
+        ortak.SESSIONS.write_text("İzci modülü ve izci testi.", encoding="utf-8")
         yeni_fis = ortak.VAULT / "receipts" / "yeni.md"
         yeni_fis.write_text("İZCi güncellendi.", encoding="utf-8")
         eski_fis = ortak.VAULT / "receipts" / "eski.md"

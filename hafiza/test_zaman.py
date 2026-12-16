@@ -49,9 +49,9 @@ class ZamanTestleri(unittest.TestCase):
             importlib.reload(modul)
 
     def _threads_yaz(self, icerik: str) -> Path:
-        ortak.COMPANION.mkdir(parents=True, exist_ok=True)
-        ortak.THREADS.write_text(icerik, encoding="utf-8")
-        return ortak.THREADS
+        ortak.MEMORY.mkdir(parents=True, exist_ok=True)
+        ortak.TOPICS.write_text(icerik, encoding="utf-8")
+        return ortak.TOPICS
 
     def test_ekle_ve_gecersizlestirme(self) -> None:
         """Aynı konudaki yeni olgu eskiyi geçersizleştirir; aynı olgu idempotenttir."""
@@ -115,16 +115,16 @@ class ZamanTestleri(unittest.TestCase):
         self.assertEqual([o.id for o in zaman.ara("şehir ankara")], [o2.id, o1.id])
 
     def test_ice_aktar_idempotent_ve_eski_adim(self) -> None:
-        """ice_aktar_threads idempotenttir ve (Eski adım: ...) parçasını geçersiz işaretler."""
+        """ice_aktar_konular idempotenttir ve (Eski adım: ...) parçasını geçersiz işaretler."""
         self._threads_yaz(
-            "## Active Threads\n"
+            "## Active Topics\n"
             "### Ağ Güvenliği\n"
             "- **Sonraki adım:** 2026-12-05 portu kapat. (Eski adım: 2026-11-10 duvarı incele)\n"
             "- **Durum (2026-12-06):** Denetim tamamlandı.\n"
             "- **Gizli:** 2026-12-06 token=gizli123\n"
         )
-        self.assertEqual(zaman.ice_aktar_threads(), 3)
-        self.assertEqual(zaman.ice_aktar_threads(), 0)
+        self.assertEqual(zaman.ice_aktar_konular(), 3)
+        self.assertEqual(zaman.ice_aktar_konular(), 0)
 
         adimlar = zaman.gecmis("Ağ Güvenliği/Sonraki adım")
         self.assertEqual(len(adimlar), 2)
@@ -132,17 +132,17 @@ class ZamanTestleri(unittest.TestCase):
         self.assertEqual((eski_adim.baslangic, eski_adim.bitis, eski_adim.neden), ("2026-11-10", "2026-12-05", "eski adım"))
         self.assertEqual(guncel_adim.baslangic, "2026-12-05")
         self.assertIsNone(guncel_adim.bitis)
-        self.assertEqual(guncel_adim.kaynak, "Companion/Threads.md")
+        self.assertEqual(guncel_adim.kaynak, "memory/Topics.md")
         self.assertEqual(
             [o.id for o in zaman.gecerli("Ağ Güvenliği/Sonraki adım", tarih="2026-12-11")],
             [guncel_adim.id],
         )
 
     def test_ice_aktar_eski_tarihli_satir_yeni_olguyu_ezmez(self) -> None:
-        """Daha eski tarihli Threads satırı mevcut daha yeni aktif olguyu geçersiz kılmaz."""
+        """Daha eski tarihli konu satırı mevcut daha yeni aktif olguyu geçersiz kılmaz."""
         yeni = zaman.ekle("Kasa/Durum", "Güncel durum", "elle.md", "claude", "dogrulandi", "2026-12-10")
-        self._threads_yaz("## Active Threads\n### Kasa\n- **Durum (2026-11-05):** Eski durum.\n")
-        self.assertEqual(zaman.ice_aktar_threads(), 1)
+        self._threads_yaz("## Active Topics\n### Kasa\n- **Durum (2026-11-05):** Eski durum.\n")
+        self.assertEqual(zaman.ice_aktar_konular(), 1)
 
         self.assertIsNone(zaman.yukle()[yeni.id].bitis)
         self.assertEqual([o.id for o in zaman.gecerli("Kasa/Durum", tarih="2026-12-11")], [yeni.id])

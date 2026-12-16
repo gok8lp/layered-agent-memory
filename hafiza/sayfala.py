@@ -1,7 +1,7 @@
-"""Last-Session sayfalama: RAM dolunca en eski oturum kartlarını aynen aylık arşive taşır.
+"""Oturum dosyası sayfalama: RAM dolunca en eski oturum kartlarını aynen aylık arşive taşır.
 
-İşletim sistemindeki sayfa değiştirme gibi: en yeni kartlar RAM'de (Last-Session.md) kalır,
-eskiler diske (Arşiv/Last-Session-YYYY-MM.md) iner. Hiçbir satır silinmez; arşiv yalnız büyür.
+İşletim sistemindeki sayfa değiştirme gibi: en yeni kartlar RAM'de (Sessions.md) kalır,
+eskiler diske (Arşiv/Sessions-YYYY-MM.md; eski düzende aynı adla Last-Session-...) iner. Hiçbir satır silinmez; arşiv yalnız büyür.
 Paralel oturumda başka kartı ezmemek için dosya okunduktan sonra değiştiyse yazmaz.
 """
 from __future__ import annotations
@@ -24,11 +24,11 @@ def kartlar(metin: str) -> tuple[str, list[str]]:
 
 
 def sayfala(hedef: int, kuru: bool = False) -> tuple[int, int]:
-    """Last-Session'ı hedef karakterin altına indirene kadar en alttaki (en eski) kartları taşır.
+    """Oturum dosyasını hedef karakterin altına indirene kadar en alttaki (en eski) kartları taşır.
 
     Dönüş: (taşınan kart sayısı, yeni uzunluk).
     """
-    yol = ortak.LAST_SESSION
+    yol = ortak.SESSIONS
     if not yol.is_file():
         return 0, 0
     metin = yol.read_text(encoding="utf-8")
@@ -50,5 +50,5 @@ def sayfala(hedef: int, kuru: bool = False) -> tuple[int, int]:
 def _arsive_yaz(kart: str) -> None:
     eslesme = KART_BASI.match(kart)
     ay = f"{eslesme[1]}-{eslesme[2]}" if eslesme else f"{ortak.simdi():%Y-%m}"
-    yol = ortak.ARSIV / f"Last-Session-{ay}.md"
-    ortak.sona_ekle(yol, f"# Last-Session arşivi {ay}\n", kart)
+    yol = ortak.oturum_arsiv_yolu(ay)
+    ortak.sona_ekle(yol, f"# {ortak.SESSIONS.stem} arşivi {ay}\n", kart)
