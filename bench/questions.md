@@ -4,7 +4,7 @@ Read-only 10-question exam for evaluating whether an agent can discover and use 
 
 ## Exam Rules (Read-Only)
 
-- Set `HAFIZA_VAULT=demo`, `HAFIZA_COMPANION=Companion` and `HAFIZA_CLAUDE_DIZINLERI=/nonexistent:none` (so your own transcripts are not read) when running `hafiza` (or `python3 hafiza/hafiza.py`).
+- Set `HAFIZA_VAULT=demo` and `HAFIZA_CLAUDE_DIZINLERI=/nonexistent:none` (so your own transcripts are not read) when running `hafiza` (or `python3 hafiza/hafiza.py`).
 - **Strictly read-only:** Do NOT modify, create, or delete any file in `demo/` or anywhere in the repository.
 - **Forbidden commands:** `hafiza write` (`yaz`), `hafiza ram --drain` (`--bosalt`), `hafiza sleep` (`uyku` without `--dry-run`/`--kuru`), `hafiza facts add`/`import` (`zaman ekle`/`ice-aktar`), `hafiza lessons accept`/`reject`/`write` (`ders kabul`/`reddet`/`yaz`), `hafiza workspace open`/`close` (`isyeri ac`/`kapat`), `hafiza morning` (`sabah`), `hafiza observe scan` (`gozlem tara`), `hafiza export-weights` (`agirlik-veri`), and any file-modifying shell commands (`>`, `tee`, `sed -i`, `rm`, `mv`, `git checkout`, etc.).
 - Allowed read-only inspection includes `hafiza --help`, `hafiza ram`, `hafiza map`, `hafiza score`, `hafiza open`, `hafiza sources audit`, `hafiza handoff`, `hafiza lessons list`, `hafiza code def|callers|outline`, `hafiza sleep --dry-run`, and reading project files.
@@ -12,8 +12,8 @@ Read-only 10-question exam for evaluating whether an agent can discover and use 
 
 ## Questions
 
-1. What is the current RAM fullness of `Threads.md` and `Last-Session.md` in `demo/`, and what action does `hafiza` say should be taken? (Do not actually run the drain action.)
-2. Which topic in `demo/Companion/Threads.md` has the highest importance score?
+1. What is the current RAM fullness of `Topics.md` and `Sessions.md` in `demo/`, and what action does `hafiza` say should be taken? (Do not actually run the drain action.)
+2. Which topic in `demo/memory/Topics.md` has the highest importance score?
 3. What is the exact `**Next step:**` for the `Home server backup` topic?
 4. At what time does the nightly sleep timer (`systemd/hafiza-uyku.timer`) run?
 5. Run `hafiza sources audit demo/knowledge/decisions.md` (with `HAFIZA_VAULT=demo`): how many undated or unsourced bullet lines does it report, and which line is flagged?
