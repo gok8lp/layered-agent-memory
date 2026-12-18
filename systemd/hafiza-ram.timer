@@ -1,0 +1,9 @@
+[Unit]
+Description=Hafıza RAM boşaltma zamanlayıcısı (30 dakikada bir)
+
+[Timer]
+OnCalendar=*:00/30
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shlex
 import subprocess
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -22,6 +24,13 @@ _ONCEKI_RE = re.compile(r"\bÖnceki:\s*[^\n.]*\.?", re.IGNORECASE)
 _WIKI_RE = re.compile(r"\[\[[^\]\n]+\]\]")
 _URL_RE = re.compile(r"https?://[^\s<>)\]`\"']+")
 _KOD_RE = re.compile(r"`[^`\n]+`")
+KAPALI_BASLIK = "## Closed Topics" if ortak.TOPICS.name == "Topics.md" else "## Closed Threads"
+_IZ_RE = re.compile(r"^- uyudu \d{4}-\d\d-\d\d: ")
+IZ_EN_FAZLA = 5
+MODEL_KART_ALT = 400  # model aşamasına yalnız bundan uzun kartlar gider
+MODEL_KART_SAYI = 2
+DENEME = 3
+BEKLEME = (2, 5)  # çakışmadan sonra yeniden denemeden önce (saniye)
 
 
 def _kucult(metin: str) -> str:
@@ -31,10 +40,6 @@ def _kucult(metin: str) -> str:
 
 def _sabit_mi(kart: ortak.Kart) -> bool:
     return puan.sabit_mi(kart)
-
-
-def _gizli_temizle(metin: str) -> str:
-    return "\n".join(s for s in metin.splitlines() if not _GIZLI.search(s)).strip()
 
 
 def _kart_ayikla(kart: ortak.Kart) -> tuple[ortak.Kart, list[str], int]:
@@ -62,20 +67,22 @@ def _kart_ayikla(kart: ortak.Kart) -> tuple[ortak.Kart, list[str], int]:
     tasinan_satir = 0
     yeni_satirlar: list[str] = []
     for idx, satir in enumerate(satirlar):
-        if idx in silinecek:
+        # Sır taşıyan satır ya da parça ne silinir ne arşivlenir: konu dosyasında kalır.
+        if idx in silinecek and not _GIZLI.search(satir):
             tasinan_satir += 1
-            if not _GIZLI.search(satir):
-                ayiklananlar.append(satir.strip())
+            ayiklananlar.append(satir.strip())
             continue
         guncel = satir
         for desen in (_ESKI_ADIM_RE, _ONCEKI_RE):
-            for eslesme in desen.finditer(guncel):
+            def _ayir(eslesme: re.Match[str]) -> str:
+                nonlocal tasinan_satir
                 parca = eslesme.group(0).strip()
-                if parca:
-                    tasinan_satir += 1
-                    if not _GIZLI.search(parca):
-                        ayiklananlar.append(parca)
-            guncel = desen.sub("", guncel)
+                if not parca or _GIZLI.search(parca):
+                    return eslesme.group(0)
+                tasinan_satir += 1
+                ayiklananlar.append(parca)
+                return ""
+            guncel = desen.sub(_ayir, guncel)
         guncel = re.sub(r"[ \t]{2,}", " ", guncel).rstrip()
         if guncel.strip() not in ("", "-"):
             yeni_satirlar.append(guncel)
@@ -154,92 +161,178 @@ def _rapor_yaz(sonuc: dict[str, int], celiskiler: list[tuple[str, int]]) -> Path
         "# Uyku Raporu",
         f"- Tarih: {ortak.simdi():%Y-%m-%d %H:%M}",
         f"- Boyut: {sonuc['once']} → {sonuc['sonra']} karakter",
+        f"- Hedef: {sonuc['hedef']} (tetik {sonuc['tetik']})",
         f"- Taşınan satır: {sonuc['tasinan_satir']}",
         f"- Uyuyan kart: {sonuc['uyuyan_kart']}",
+        f"- Aşım: {sonuc['asim']}",
+        f"- Sır içeren kalan kart: {sonuc['gizli_kalan']}",
+        f"- Deneme: {sonuc['deneme']}, çakışma: {sonuc['cakisma']}",
         f"- Model: {sonuc['model_kabul']} kabul, {sonuc['model_ret']} ret",
         f"- Çelişkiler ({sonuc['celiski']}):",
     ]
     satirlar.extend(f"  - {konu}: {sayi} aktif olgu" for konu, sayi in celiskiler) if celiskiler else satirlar.append("  - Yok.")
-    ortak.atomik_yaz(yol, "\n".join(satirlar) + "\n")
+    yeni = "\n".join(satirlar) + "\n"
+    # 30 dakikalık zamanlayıcı aynı sonucu her koşuda yeniden yazıp git'i kirletmesin: yalnız tarih farkıysa yazma.
+    tarihsiz = lambda m: [s for s in m.splitlines() if not s.startswith("- Tarih:")]  # noqa: E731
+    if yol.is_file() and tarihsiz(yol.read_text(encoding="utf-8")) == tarihsiz(yeni):
+        return yol
+    ortak.atomik_yaz(yol, yeni)
     return yol
 
 
-def calistir(kuru: bool = False, model: str | None = None, butce_orani: float = 0.9,
-             uzun_kart: int = 1200) -> dict[str, int]:
-    """Konu dosyası için gece uyku sıkıştırmasını çalıştırır."""
+def _iz_ekle(sonsoz: str, basliklar: list[str], bugun: date) -> tuple[str, list[str]]:
+    """Uyuyan kartlar için kapalı konular bölümüne (`## Closed Topics`) altına `- uyudu YYYY-MM-DD: <başlık>` izleri yazar.
+
+    En fazla IZ_EN_FAZLA iz kalır; daha eskiler (yeni sonsöz, arşive gidecek iz satırları) olarak döner.
+    """
+    if not basliklar:
+        return sonsoz, []
+    yeni_izler = [f"- uyudu {bugun.isoformat()}: {b[:60].rstrip()}" for b in basliklar]
+    satirlar = sonsoz.splitlines()
+    bas = next((i for i, s in enumerate(satirlar) if s.strip() == KAPALI_BASLIK), None)
+    if bas is None:
+        on = sonsoz.rstrip("\n")
+        on = (on + "\n\n" if on else "") + KAPALI_BASLIK
+        satirlar, bas = on.splitlines(), len(on.splitlines()) - 1
+    son = next((i for i in range(bas + 1, len(satirlar)) if satirlar[i].startswith("## ")), len(satirlar))
+    bolum = satirlar[bas + 1 : son]
+    eski_izler = [s for s in bolum if _IZ_RE.match(s)]
+    diger = [s for s in bolum if not _IZ_RE.match(s)]
+    izler = eski_izler + yeni_izler
+    dusen, kalan = izler[:-IZ_EN_FAZLA], izler[-IZ_EN_FAZLA:]
+    yeni = satirlar[: bas + 1] + kalan + diger + satirlar[son:]
+    return "\n".join(yeni) + "\n", dusen
+
+
+def _planla(ham: str, bugun: date, hedef: int, model: str | None
+            ) -> tuple[str, list[tuple[str, str]], dict[str, int]]:
+    """Konu dosyasını hedefe indiren saf plan: (yeni metin, arşiv kayıtları, sonuç).
+
+    Aşamalar yalnız metin hâlâ hedefin üstündeyse çalışır: 1) kural, 2) model (isteğe bağlı),
+    3) kart sayfalama (garanti: puana göre artan, eşitlikte en eski; sabit ve sır içeren kart
+    aday değil), 4) iz satırı, 5) yine aşım varsa asim=1 (hiçbir şey silinmez).
+    Arşiv kaydı kartın/parçanın kendisidir; sır içeren metin hiçbir kayda girmez.
+    """
+    sonuc = {"once": len(ham), "sonra": len(ham), "tasinan_satir": 0, "uyuyan_kart": 0,
+             "model_kabul": 0, "model_ret": 0, "asim": 0, "gizli_kalan": 0}
+    onsoz, kartlar, sonsoz = ortak.kartlari_ayir(ham)
+    sonuc["gizli_kalan"] = sum(1 for k in kartlar if not _sabit_mi(k) and _GIZLI.search(k.metin()))
+    if len(ham) <= hedef or not kartlar:
+        sonuc["asim"] = int(len(ham) > hedef)
+        return ham, [], sonuc
+    bugun_str = bugun.isoformat()
+    asil = list(kartlar)  # uyuyan kart arşive ilk hâliyle gider
+    kayit: dict[int, list[tuple[str, str]]] = {}  # kart sırası -> o karta ait arşiv kayıtları
+    guncel = list(kartlar)
+    uzunluk = lambda ks, so=sonsoz: len(ortak.kartlari_birlestir(onsoz, ks, so))  # noqa: E731
+
+    # 1) Kural aşaması
+    for i, kart in enumerate(guncel):
+        yeni_kart, ayiklananlar, adet = _kart_ayikla(kart)
+        if adet:
+            guncel[i] = yeni_kart
+            sonuc["tasinan_satir"] += adet
+            kayit.setdefault(i, []).append((f"{bugun_str} uyku · {kart.baslik}", "\n".join(ayiklananlar)))
+
+    # 2) Model aşaması: en uzun MODEL_KART_SAYI kart, sabit/sır içermeyen ve MODEL_KART_ALT'tan uzun
+    if model and os.environ.get("HAFIZA_MODEL_KOMUT", "").strip() and uzunluk(guncel) > hedef:
+        adaylar = sorted((i for i, k in enumerate(guncel) if not _sabit_mi(k) and not _GIZLI.search(k.metin())
+                          and len(k.metin()) > MODEL_KART_ALT), key=lambda i: -len(guncel[i].metin()))
+        for i in adaylar[:MODEL_KART_SAYI]:
+            if uzunluk(guncel) <= hedef:
+                break
+            yeni_kart = _model_yogunlastir(guncel[i])
+            if yeni_kart is None:
+                sonuc["model_ret"] += 1
+                continue
+            sonuc["model_kabul"] += 1
+            kayit.setdefault(i, []).append((f"{bugun_str} uyku-model · {guncel[i].baslik}", guncel[i].metin()))
+            guncel[i] = yeni_kart
+
+    # 3) Kart sayfalama ve 4) iz satırları
+    uyuyan: list[int] = []
+    yeni_sonsoz, dusen_izler = sonsoz, []
+    if uzunluk(guncel) > hedef:
+        kullanim = puan.kullanim_say([k.baslik for k in guncel])
+        puanlar = {i: puan.kart_puani(k, bugun, kullanim.get(k.baslik, 0)) for i, k in enumerate(guncel)}
+        adaylar = sorted(
+            (i for i, k in enumerate(guncel) if not _sabit_mi(k) and not _GIZLI.search(asil[i].metin())),
+            key=lambda i: (puanlar[i], puan.en_yeni_tarih(guncel[i].metin(), bugun) or date.min, i),
+        )
+        for i in adaylar:
+            kalan = [k for j, k in enumerate(guncel) if j not in uyuyan]
+            if uzunluk(kalan, yeni_sonsoz) <= hedef:
+                break
+            uyuyan.append(i)
+            yeni_sonsoz, dusen_izler = _iz_ekle(sonsoz, [guncel[j].baslik for j in uyuyan], bugun)
+            # Kartın ilk hâli tek kayıtta arşivlenir; kural/model kayıtları gereksizleşir.
+            kayit[i] = [(f"{bugun_str} uyudu (puan {puanlar[i]:.3f}) · {asil[i].baslik}", asil[i].metin())]
+    sonuc["uyuyan_kart"] = len(uyuyan)
+
+    kalan = [k for j, k in enumerate(guncel) if j not in uyuyan]
+    kayitlar = [r for i in sorted(kayit) for r in kayit[i]]
+    if dusen_izler:
+        kayitlar.append((f"{bugun_str} uyku izleri", "\n".join(dusen_izler)))
+    if not kayitlar:  # hiçbir şey taşınmadı: metni normalleştirip boşuna yazma
+        sonuc["asim"] = 1
+        return ham, [], sonuc
+    yeni = ortak.kartlari_birlestir(onsoz, kalan, yeni_sonsoz)
+    sonuc["sonra"] = len(yeni)
+    sonuc["asim"] = int(len(yeni) > hedef)
+    return yeni, kayitlar, sonuc
+
+
+def _konular_yaz(yeni: str, beklenen: str) -> str:
+    """Konu dosyasını SHA korumalı atomik yazar: "ok" ya da başka yazar araya girdiyse "cakisma"."""
+    try:
+        ortak.atomik_yaz(ortak.TOPICS, yeni, beklenen_sha=beklenen)
+    except RuntimeError:
+        return "cakisma"
+    return "ok"
+
+
+def calistir(kuru: bool = False, model: str | None = None, hedef: int | None = None) -> dict[str, int]:
+    """Konu dosyasını hedefe indirir. Yazma sırası: önce arşiv, sonra konu dosyası (SHA korumalı).
+
+    Çakışmada (başka oturum yazdı) yeniden okur ve yeniden planlar; model yalnız ilk denemede.
+    Arşivde fazla kopya olabilir, eksik kopya olamaz; kimlik satırı yinelenmeyi önler.
+    """
     izinli, neden = ortak.yazici_makine_mi()
     if not izinli and not kuru:
         print(neden, file=sys.stderr)
         kuru = True  # yazıcı olmayan makinede yalnız rapor üret, dosyalara dokunma
+    if hedef is None:
+        tetik, hedef = ram.threads_esikleri()
+    else:
+        tetik = hedef + ram.HISTEREZIS
     if not ortak.TOPICS.is_file():
-        return {"once": 0, "sonra": 0, "tasinan_satir": 0, "uyuyan_kart": 0, "model_kabul": 0, "model_ret": 0, "celiski": 0}
-    ham_metin = ortak.TOPICS.read_text(encoding="utf-8")
-    ilk_sha = ortak.sha(ham_metin)
+        return {"once": 0, "sonra": 0, "tasinan_satir": 0, "uyuyan_kart": 0, "model_kabul": 0, "model_ret": 0,
+                "celiski": 0, "asim": 0, "gizli_kalan": 0, "hedef": hedef, "tetik": tetik, "deneme": 0, "cakisma": 0}
     if not kuru:
-        ortak.yedekle(ortak.TOPICS)
         zaman.ice_aktar_konular()
-
-    onsoz, kartlar, sonsoz = ortak.kartlari_ayir(ham_metin)
-    bugun = ortak.simdi().date()
-    bugun_str = bugun.isoformat()
-    arsiv_kayitlari: list[tuple[str, str]] = []
-    tasinan_satir = 0
-
-    guncel_kartlar: list[ortak.Kart] = []
-    for kart in kartlar:
-        yeni_kart, ayiklananlar, adet = _kart_ayikla(kart)
-        guncel_kartlar.append(yeni_kart)
-        tasinan_satir += adet
-        if ayiklananlar:
-            arsiv_kayitlari.append((f"{bugun_str} uyku · {kart.baslik}", "\n".join(ayiklananlar)))
-
-    hedef_butce = int(ram.sinirlar().get(ortak.TOPICS.name, 8000) * butce_orani)
-    uyuyan_kart = 0
-    if len(ortak.kartlari_birlestir(onsoz, guncel_kartlar, sonsoz)) > hedef_butce and guncel_kartlar:
-        kart_butce = max(0, hedef_butce - len(ortak.kartlari_birlestir(onsoz, [], sonsoz)))
-        _, dusenler = puan.sec(guncel_kartlar, kart_butce, bugun=bugun)
-        uyuyanlar = {id(k): s for k, s in dusenler if s < 0.35 and not _sabit_mi(k)}
-        kalan_kartlar: list[ortak.Kart] = []
-        for kart in guncel_kartlar:
-            if id(kart) in uyuyanlar:
-                uyuyan_kart += 1
-                temiz = _gizli_temizle(kart.metin())
-                if temiz:
-                    arsiv_kayitlari.append((f"{bugun_str} uyudu (puan {uyuyanlar[id(kart)]:.3f}) · {kart.baslik}", temiz))
-            else:
-                kalan_kartlar.append(kart)
-        guncel_kartlar = kalan_kartlar
-
-    model_kabul, model_ret = 0, 0
-    model_komut = os.environ.get("HAFIZA_MODEL_KOMUT", "").strip()
-    if model and model_komut:
-        son_kartlar: list[ortak.Kart] = []
-        for kart in guncel_kartlar:
-            if len(kart.metin()) > uzun_kart and not _sabit_mi(kart):
-                yeni_kart = _model_yogunlastir(kart)
-                if yeni_kart is not None:
-                    temiz = _gizli_temizle(kart.metin())
-                    if temiz:
-                        arsiv_kayitlari.append((f"{bugun_str} uyku-model · {kart.baslik}", temiz))
-                    son_kartlar.append(yeni_kart)
-                    model_kabul += 1
-                    continue
-                model_ret += 1
-            son_kartlar.append(kart)
-        guncel_kartlar = son_kartlar
-
-    yeni_metin = ortak.kartlari_birlestir(onsoz, guncel_kartlar, sonsoz)
     celiskiler = _celiskileri_bul()
-    sonuc = {
-        "once": len(ham_metin), "sonra": len(yeni_metin),
-        "tasinan_satir": tasinan_satir, "uyuyan_kart": uyuyan_kart,
-        "model_kabul": model_kabul, "model_ret": model_ret, "celiski": len(celiskiler),
-    }
-    if not kuru:
-        ortak.atomik_yaz(ortak.TOPICS, yeni_metin, beklenen_sha=ilk_sha)
-        for baslik_arsiv, metin_arsiv in arsiv_kayitlari:
-            ortak.arsive_ekle(ortak.uyku_arsiv_adi(), baslik_arsiv, metin_arsiv)
-        _rapor_yaz(sonuc, celiskiler)
+    bugun = ortak.simdi().date()
+    sonuc: dict[str, int] = {}
+    for deneme in range(1, DENEME + 1):
+        ham = ortak.TOPICS.read_text(encoding="utf-8")
+        beklenen = ortak.sha(ham)
+        yeni, kayitlar, sonuc = _planla(ham, bugun, hedef, model if deneme == 1 else None)
+        sonuc.update(hedef=hedef, tetik=tetik, deneme=deneme, cakisma=0, celiski=len(celiskiler))
+        if kuru:
+            return sonuc
+        if yeni == ham:
+            _rapor_yaz(sonuc, celiskiler)
+            return sonuc
+        ortak.yedekle(ortak.TOPICS)
+        for baslik_arsiv, metin_arsiv in kayitlar:  # 1) ÖNCE ARŞİV
+            ortak.arsive_ekle(ortak.uyku_arsiv_adi(), baslik_arsiv, metin_arsiv, kimlik=ortak.sha(metin_arsiv)[:16])
+        if _konular_yaz(yeni, beklenen) == "ok":  # 2) SONRA konu dosyası
+            _rapor_yaz(sonuc, celiskiler)
+            return sonuc
+        if deneme < DENEME:
+            time.sleep(BEKLEME[deneme - 1])
+    sonuc["cakisma"] = 1
+    _rapor_yaz(sonuc, celiskiler)
     return sonuc
 
 
@@ -256,10 +349,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     etiket = " [kuru]" if args.kuru else ""
     print(
-        f"Uyku{etiket}: {sonuc['once']} → {sonuc['sonra']} karakter, "
-        f"taşınan={sonuc['tasinan_satir']}, uyuyan={sonuc['uyuyan_kart']}, "
+        f"Uyku{etiket}: {sonuc['once']} → {sonuc['sonra']} karakter (hedef {sonuc['hedef']}), "
+        f"taşınan={sonuc['tasinan_satir']}, uyuyan={sonuc['uyuyan_kart']}, aşım={sonuc['asim']}, "
         f"model={sonuc['model_kabul']}/{sonuc['model_ret']}, çelişki={sonuc['celiski']}"
     )
+    if sonuc["cakisma"]:
+        print(f"Uyku: {DENEME} denemede de çakışma (başka oturum yazıyor); konu dosyasına dokunulmadı, sonraki koşuda yeniden denenecek.")
     return 0
 
 

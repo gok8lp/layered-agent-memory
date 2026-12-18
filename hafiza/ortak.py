@@ -239,6 +239,15 @@ def yazici_makine_mi() -> tuple[bool, str]:
     return True, ""
 
 
-def arsive_ekle(dosya_adi: str, baslik: str, metin: str) -> Path:
-    """Arşiv dosyasının sonuna metni aynen ekler (silme yok, yalnız ekleme, atomik)."""
-    return sona_ekle(ARSIV / dosya_adi, f"# {Path(dosya_adi).stem}\n", f"## {baslik}\n{metin.rstrip()}")
+def arsive_ekle(dosya_adi: str, baslik: str, metin: str, kimlik: str | None = None) -> Path:
+    """Arşiv dosyasının sonuna metni aynen ekler (silme yok, yalnız ekleme, atomik).
+
+    kimlik verilirse blok `<!-- hafiza-uyku:<kimlik> -->` satırını taşır; bu satır dosyada
+    zaten varsa (çakışma sonrası yeniden deneme) blok ikinci kez eklenmez."""
+    yol = ARSIV / dosya_adi
+    if kimlik is None:
+        return sona_ekle(yol, f"# {Path(dosya_adi).stem}\n", f"## {baslik}\n{metin.rstrip()}")
+    isaret = f"<!-- hafiza-uyku:{kimlik} -->"
+    if yol.exists() and isaret in yol.read_text(encoding="utf-8"):
+        return yol
+    return sona_ekle(yol, f"# {Path(dosya_adi).stem}\n", f"## {baslik}\n{isaret}\n{metin.rstrip()}")

@@ -82,7 +82,7 @@ class TestYeniDuzen(_DuzenTabani):
         ortak.MEMORY.mkdir()
         ortak.TOPICS.write_text(YENI_KONU, encoding="utf-8")
         ortak.SESSIONS.write_text(_oturum_metni(6), encoding="utf-8")
-        uyku.calistir(kuru=False, model=None)
+        uyku.calistir(kuru=False, model=None, hedef=1)
         sayfala.sayfala(hedef=2100)
         self.assertIn("## Active Topics", ortak.TOPICS.read_text(encoding="utf-8"))
         self.assertTrue((ortak.ARSIV / "Topics-uyku.md").is_file())
@@ -117,7 +117,7 @@ class TestEskiDuzen(_DuzenTabani):
         self.assertIn("portu kapat", acilis.ac("ağ bakımı"))
 
     def test_eski_duzende_yazim_eski_adlarla(self) -> None:
-        uyku.calistir(kuru=False, model=None)
+        uyku.calistir(kuru=False, model=None, hedef=1)
         sayfala.sayfala(hedef=2100)
         konu = (self.vault / "Companion" / "Threads.md").read_text(encoding="utf-8")
         self.assertIn("## Active Threads", konu)

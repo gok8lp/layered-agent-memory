@@ -17,6 +17,13 @@ def varsayilan_sinirlar() -> dict[str, int]:
     """Kullanılan düzendeki dosya adlarıyla (Topics.md/Sessions.md ya da eski adlar) varsayılan sınırlar."""
     return {ortak.TOPICS.name: KONU_SINIRI, ortak.SESSIONS.name: OTURUM_SINIRI}
 
+# Açılış bütçesi: oturum başında okunan hafıza dosyalarının toplam karakter tavanı.
+ACILIS_BUTCE = 9000
+LS_TAVAN = 2550  # oturum dosyası tetiği: 0.85 x 3000
+HISTEREZIS = 600
+HEDEF_ALT = 2000
+SABIT_KAYNAKLAR = ("Rules.md", "Profile.md", "Log.md", "Core.md", "Kurallar.md", "Journal.md")
+
 
 def _sinir_oku(veri: object) -> dict[str, int] | None:
     """JSON sözlüğünden geçerli pozitif dosya sınırlarını ayıklar.
@@ -54,6 +61,58 @@ def sinirlar() -> dict[str, int]:
     return varsayilan_sinirlar()
 
 
+def _ortam_sayi(ad: str) -> int | None:
+    try:
+        deger = int(os.environ.get(ad, "").strip())
+    except ValueError:
+        return None
+    return deger if deger > 0 else None
+
+
+def threads_esikleri() -> tuple[int, int]:
+    """Konu dosyası (Topics.md) için (tetik, hedef) karakter eşiği.
+
+    Kural: açılıştaki kaynakların toplamı 9000'i aşmasın. Bu yüzden
+    tetik = ACILIS - (Rules + Profile + Log) - LS_TAVAN, hedef = tetik - 600;
+    Sabit dosyalar (Rules, Profile, Log) büyürse konu hedefi kendiliğinden küçülür. Hedef en az 2000, en çok
+    0.7 x konu sınırı. HAFIZA_KONU_HEDEF (eski adı HAFIZA_THREADS_HEDEF) formülün yerine geçer,
+    HAFIZA_ACILIS_BUTCE açılış bütçesini değiştirir. Tetik her zaman hedef + 600.
+    """
+    hedef = _ortam_sayi("HAFIZA_KONU_HEDEF") or _ortam_sayi("HAFIZA_THREADS_HEDEF")
+    if hedef is None:
+        acilis = _ortam_sayi("HAFIZA_ACILIS_BUTCE") or ACILIS_BUTCE
+        sabit = 0
+        for ad in SABIT_KAYNAKLAR:
+            yol = ortak.MEMORY / ad
+            if yol.is_file():
+                sabit += len(yol.read_text(encoding="utf-8"))
+        hedef = acilis - sabit - LS_TAVAN - HISTEREZIS
+        hedef = max(HEDEF_ALT, min(hedef, int(0.7 * sinirlar()[ortak.TOPICS.name])))
+    return hedef + HISTEREZIS, hedef
+
+
+def _son_uyku_asimi() -> bool:
+    """Son uyku raporu yalnız sabit/sır içeren kartlar kaldığı için hedefe inemediğini söylüyor mu?"""
+    yol = ortak.VAULT / "knowledge" / "uyku-raporu.md"
+    try:
+        return "- Aşım: 1" in yol.read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
+def _asanlar(esik: int) -> dict[str, dict[str, object]]:
+    """Boşaltılması gereken dosyalar: oturum dosyası yüzde eşiğiyle, konu dosyası açılış tetiğiyle."""
+    tetik, _ = threads_esikleri()
+    sonuc: dict[str, dict[str, object]] = {}
+    for d in durum():
+        if d["ad"] == ortak.TOPICS.name:
+            if int(d["boyut"]) >= tetik:
+                sonuc[str(d["ad"])] = d
+        elif float(d["yuzde"]) >= esik:
+            sonuc[str(d["ad"])] = d
+    return sonuc
+
+
 def durum() -> list[dict[str, object]]:
     """Her izlenen hafıza dosyası için ad, boyut, sınır ve yüzde döndürür."""
     sonuc: list[dict[str, object]] = []
@@ -66,23 +125,36 @@ def durum() -> list[dict[str, object]]:
 
 
 def uyari(esik: int = 85) -> str:
-    """Eşiği aşan dosya varsa tek satır RAM uyarısı döndürür, yoksa boş dize."""
-    asanlar = [d for d in durum() if float(d["yuzde"]) >= esik]
+    """Eşiği aşan dosya varsa tek satır RAM uyarısı döndürür, yoksa boş dize.
+
+    Yazıcı olmayan makinede (HAFIZA_YAZICI_MAKINE) boşaltma reddedilir; orada uyarı
+    uygulanamayan bir talimat olur, bu yüzden boş döner. Yazıcı makine kendisi boşaltır.
+    """
+    if not ortak.yazici_makine_mi()[0]:
+        return ""
+    asanlar = list(_asanlar(esik).values())
     if not asanlar:
         return ""
     parcalar = [
         f"{d['ad']} %{int(round(float(d['yuzde'])))} ({d['boyut']}/{d['sinir']})"
         for d in asanlar
     ]
-    return f"RAM uyarısı: {', '.join(parcalar)}. İş bitmeden `hafiza ram --bosalt` çalıştır."
+    ek = ""
+    if any(d["ad"] == ortak.TOPICS.name for d in asanlar) and _son_uyku_asimi():
+        ek = " Son uyku hedefe inemedi (yalnız sabit/sır içeren kartlar kaldı): konu dosyasını elle kısalt."
+    return f"RAM uyarısı: {', '.join(parcalar)}. İş bitmeden `hafiza ram --bosalt` çalıştır.{ek}"
 
 
 def bosalt(kuru: bool = False, esik: int = 85) -> str:
-    """Eşik üstündeki hafıza dosyalarını uygun sıkıştırıcı ile boşaltır."""
+    """Eşik üstündeki hafıza dosyalarını uygun sıkıştırıcı ile boşaltır.
+
+    Konu dosyası açılış tetiğinde (threads_esikleri) tek bir modelsiz uyku koşusuyla hedefe
+    iner; bütçeyi kart sayfalaması garanti eder. Model yalnız gece servisinde çalışır.
+    """
     izinli, neden = ortak.yazici_makine_mi()
     if not izinli and not kuru:
         return neden
-    asanlar = {str(d["ad"]): d for d in durum() if float(d["yuzde"]) >= esik}
+    asanlar = _asanlar(esik)
     if not asanlar:
         return "Eşik üstünde dosya yok; boşaltma gerekmedi."
 
@@ -103,12 +175,13 @@ def bosalt(kuru: bool = False, esik: int = 85) -> str:
         except ImportError:
             rapor.append(f"{konu}: uyku.py yok")
         else:
-            sonuc_uyku = uyku.calistir(kuru=kuru, model=None)
-            rapor.append(f"{konu}{etiket}: uyku (kuralla) -> {sonuc_uyku}")
-            # Kural yetmediyse ve gerçek koşuysa modelle yoğunlaştır (koruma: tarih/bağlantı/kod kaybı yok).
-            if not kuru and os.environ.get("HAFIZA_MODEL_KOMUT", "").strip() and sonuc_uyku["sonra"] * 100 >= esik * sinir[konu]:
-                sonuc_model = uyku.calistir(kuru=False, model="evet", uzun_kart=700)
-                rapor.append(f"{konu}: uyku (model) -> {sonuc_model}")
+            _, hedef = threads_esikleri()
+            s = uyku.calistir(kuru=kuru, model=None, hedef=hedef)
+            rapor.append(
+                f"{ortak.TOPICS.name}{etiket}: {s['once']} → {s['sonra']} karakter (hedef {hedef}), "
+                f"taşınan={s['tasinan_satir']}, uyuyan={s['uyuyan_kart']}, "
+                f"aşım={s.get('asim', 0)}, çakışma={s.get('cakisma', 0)}"
+            )
 
     return "\n".join(rapor)
 

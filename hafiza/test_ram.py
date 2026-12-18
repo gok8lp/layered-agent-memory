@@ -108,5 +108,48 @@ class TestRam(unittest.TestCase):
         self.assertEqual(adet, 1)
         self.assertEqual(ortak.SESSIONS.read_text(encoding="utf-8").count("## 2026"), 2)
 
+    def _yaz(self, ad: str, uzunluk: int) -> None:
+        (ortak.MEMORY / ad).write_text("c" * uzunluk, encoding="utf-8")
+
+    def test_threads_esik_formulu(self) -> None:
+        """tetik = 9000 - (Core + Kurallar + Journal) - 2550; hedef = tetik - 600; sınırlar ve ortam."""
+        self.assertEqual(ram.threads_esikleri(), (6200, 5600))  # dosya yok: üst sınır 0.7 x 8000
+        self._yaz("Core.md", 1000)
+        self._yaz("Kurallar.md", 500)
+        self._yaz("Journal.md", 100)
+        self.assertEqual(ram.threads_esikleri(), (4850, 4250))
+        with mock.patch.dict(os.environ, {"HAFIZA_ACILIS_BUTCE": "10000"}):
+            self.assertEqual(ram.threads_esikleri(), (5850, 5250))
+        with mock.patch.dict(os.environ, {"HAFIZA_THREADS_HEDEF": "2700"}):
+            self.assertEqual(ram.threads_esikleri(), (3300, 2700))
+        self._yaz("Core.md", 5000)  # Core çok büyürse hedef 2000'in altına inmez
+        self.assertEqual(ram.threads_esikleri(), (2600, 2000))
+
+    def test_bosalt_threads_tetikte_tek_modelsiz_cagri(self) -> None:
+        import uyku
+
+        tetik, hedef = ram.threads_esikleri()
+        donus = {"once": tetik, "sonra": hedef, "tasinan_satir": 0, "uyuyan_kart": 2, "model_kabul": 0,
+                 "model_ret": 0, "celiski": 0, "asim": 0, "cakisma": 0, "hedef": hedef, "tetik": tetik}
+        with mock.patch.object(ortak, "yazici_makine_mi", return_value=(True, "")):
+            ortak.TOPICS.write_text("t" * (tetik - 1), encoding="utf-8")
+            with mock.patch.object(uyku, "calistir", return_value=donus) as sahte:
+                ram.bosalt(kuru=False)
+            sahte.assert_not_called()
+            ortak.TOPICS.write_text("t" * tetik, encoding="utf-8")
+            with mock.patch.object(uyku, "calistir", return_value=donus) as sahte:
+                rapor = ram.bosalt(kuru=False)
+            sahte.assert_called_once_with(kuru=False, model=None, hedef=hedef)
+        self.assertIn("uyuyan=2", rapor)
+
+    def test_uyari_threads_tetik_kullanir(self) -> None:
+        tetik, _ = ram.threads_esikleri()
+        self.assertLess(tetik * 100, 85 * 8000)  # tetik %85'in altında: eski eşik uyarmazdı
+        with mock.patch.object(ortak, "yazici_makine_mi", return_value=(True, "")):
+            ortak.TOPICS.write_text("a" * tetik, encoding="utf-8")
+            self.assertIn(ortak.TOPICS.name, ram.uyari(esik=85))
+            ortak.TOPICS.write_text("a" * (tetik - 1), encoding="utf-8")
+            self.assertEqual(ram.uyari(esik=85), "")
+
 if __name__ == "__main__":
     unittest.main()

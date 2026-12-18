@@ -1,0 +1,8 @@
+[Unit]
+Description=Hafıza RAM boşaltma (Topics.md açılış tetiğini aşınca kart sayfalama; model çağrısı yok)
+After=default.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/hafiza/env
+ExecStart=/usr/bin/env python3 %h/.local/share/layered-agent-memory/hafiza/hafiza.py ram --bosalt

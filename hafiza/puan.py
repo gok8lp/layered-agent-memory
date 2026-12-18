@@ -86,9 +86,35 @@ def sabit_mi(kart: ortak.Kart) -> bool:
     return any(temiz_baslik.startswith(onek) for onek in onekler)
 
 
+_TR_AYLAR = ("oca", "şub", "mar", "nis", "may", "haz", "tem", "ağu", "eyl", "eki", "kas", "ara")
+_TR_TARIH_RE = re.compile(r"\b(\d{1,2})\s+(" + "|".join(_TR_AYLAR) + ")")
+
+
+def _tr_tarihler(metin: str, bugun: date) -> list[date]:
+    """'25 Ara', '3 Oca' gibi yılsız Türkçe gün-ay tarihleri. Yıl bugünün yılı; 180 günden
+    eski çıkarsa bir sonraki yıl (19 Ara'da "3 Oca" = gelecek Ocak). ortak.tarihler ISO kalır:
+    model koruması ISO tarih bekler."""
+    bulunan: list[date] = []
+    for gun, ay in _TR_TARIH_RE.findall(_kucult(metin)):
+        try:
+            tarih = date(bugun.year, _TR_AYLAR.index(ay) + 1, int(gun))
+            if (bugun - tarih).days > 180:
+                tarih = date(bugun.year + 1, tarih.month, tarih.day)
+        except ValueError:
+            continue
+        bulunan.append(tarih)
+    return bulunan
+
+
+def en_yeni_tarih(metin: str, bugun: date) -> date | None:
+    """ISO ve Türkçe gün-ay tarihlerinin en yenisi."""
+    hepsi = ortak.tarihler(metin) + _tr_tarihler(metin, bugun)
+    return max(hepsi) if hepsi else None
+
+
 def kart_puani(kart: ortak.Kart, bugun: date, kullanim: int) -> float:
     """Tek bir konu kartının unutma eğrisi puanını (0..2 arası) hesaplar."""
-    en_yeni = ortak.en_yeni_tarih(kart.metin())
+    en_yeni = en_yeni_tarih(kart.metin(), bugun)
     if en_yeni is None:
         yenilik = 0.2
     else:

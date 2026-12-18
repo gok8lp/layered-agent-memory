@@ -20,7 +20,7 @@ done
 command -v python3 >/dev/null || { echo "python3 (3.10+) is required" >&2; exit 1; }
 
 if [ "$UNINSTALL" = 1 ]; then
-  for u in hafiza-uyku.timer hafiza-sabah.timer hafiza-gozlem.timer; do systemctl --user disable --now "$u" 2>/dev/null || true; done
+  for u in hafiza-uyku.timer hafiza-sabah.timer hafiza-gozlem.timer hafiza-ram.timer; do systemctl --user disable --now "$u" 2>/dev/null || true; done
   rm -f "$HOME"/.config/systemd/user/hafiza-* "$BIN"
   rm -rf "$DEST"
   echo "Removed program files. Your notes, $CONF and ~/.local/state/hafiza were kept."
@@ -49,10 +49,10 @@ echo "Installed: $DEST, command: $BIN, settings: $CONF"
 
 if [ "$SYSTEMD" = 1 ]; then
   mkdir -p "$HOME/.config/systemd/user"
-  for u in hafiza-uyku hafiza-sabah hafiza-gozlem; do cp "$SRC/systemd/$u.service" "$SRC/systemd/$u.timer" "$HOME/.config/systemd/user/"; done
+  for u in hafiza-uyku hafiza-sabah hafiza-gozlem hafiza-ram; do cp "$SRC/systemd/$u.service" "$SRC/systemd/$u.timer" "$HOME/.config/systemd/user/"; done
   systemctl --user daemon-reload
-  systemctl --user enable --now hafiza-uyku.timer hafiza-sabah.timer hafiza-gozlem.timer
-  echo "Timers: nightly consolidation 04:10, morning agent 07:30, hourly observability."
+  systemctl --user enable --now hafiza-uyku.timer hafiza-sabah.timer hafiza-gozlem.timer hafiza-ram.timer
+  echo "Timers: nightly consolidation 04:10, memory drain every 30 min, morning agent 07:30, hourly observability."
 fi
 
 if [ "$HOOKS" = 1 ]; then

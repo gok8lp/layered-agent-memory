@@ -98,6 +98,23 @@ class TestPuan(unittest.TestCase):
         self.assertEqual(sayim["Örnek İzci (WASM)"], 3)
         self.assertEqual(sayim["Bilinmeyen"], 0)
 
+    def test_turkce_gun_ay_tarihi_yenilik_sayilir(self) -> None:
+        """'25 Ara' gibi Türkçe gün-ay tarihi ISO tarih gibi yenilik sayılır (2026-12-19 Gazi EEM dersi)."""
+        bugun = date(2026, 12, 19)
+        tr = ortak.Kart("Gazi EEM", "- **25 Ara Cum:** 09:30 EE313 quiz")
+        iso = ortak.Kart("Gazi EEM", "- **2026-12-25 Cum:** 09:30 EE313 quiz")
+        self.assertEqual(puan.kart_puani(tr, bugun, 0), puan.kart_puani(iso, bugun, 0))
+        eski = ortak.Kart("Eski", "- 2026-11-01: not")
+        tarihsiz = ortak.Kart("Tarihsiz", "- bilgi")
+        puanlar = {k.baslik: puan.kart_puani(k, bugun, 0) for k in (tr, eski, tarihsiz)}
+        self.assertNotEqual(min(puanlar, key=puanlar.get), "Gazi EEM")
+        # 180 günden eski çıkan gün-ay bir sonraki yıla aittir: 19 Ara'da "3 Oca" = 2027-01-03.
+        self.assertEqual(puan.kart_puani(ortak.Kart("Y", "- 3 Oca sınav"), bugun, 0),
+                         puan.kart_puani(ortak.Kart("Y", "- 2027-01-03 sınav"), bugun, 0))
+        # Yakın geçmiş aynı yılda kalır: "1 Ara" = 2026-12-01.
+        self.assertEqual(puan.kart_puani(ortak.Kart("Y", "- 1 Ara not"), bugun, 0),
+                         puan.kart_puani(ortak.Kart("Y", "- 2026-12-01 not"), bugun, 0))
+
 
 if __name__ == "__main__":
     unittest.main()
